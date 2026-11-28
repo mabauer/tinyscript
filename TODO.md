@@ -39,7 +39,17 @@ TypeScript (`examples/aoc20xx`).
    raw strings `r"(\d+)"` against `"\\d+"`; in the sandbox, catastrophic
    backtracking must stay interruptible (a `CharSequence` whose `charAt` checks
    the `ResourceMonitor`).
-4. **Possibly later:** `finally`; more error classes with `instanceof`
+4. **Template strings: calls with literal arguments in `${…}`,** if the helper
+   variable gets in the way (`const shown = value.toFixed(2);` before
+   `` `Der Wert ist: ${shown}` ``). Measured on all examples and `std:` turned
+   into templates (2026-11-28, 310 values): names 30 %, paths 50 %, with calls
+   of literal arguments (`value.toFixed(2)`, `items.join(", ")`) 62 %, with
+   names / paths as arguments (`part1(lines)`) 80 %; the rest are operators,
+   lambdas and nested calls, better computed first. The lexer stays as it is (no
+   braces or backticks in such calls); the price is a second, small parser for
+   calls and literals in `Templates`, and calls outside the AST in the
+   interpreter and the generator (argument checks, error places, stack traces).
+5. **Possibly later:** `finally`; more error classes with `instanceof`
    (`IOError`; `TypeError` exists since the language review); patterns in
    `catch ({ message })`; checking the format of `parse` / `findAll` before the
    run where it is a literal.
