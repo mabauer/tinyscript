@@ -26,6 +26,6 @@ export function lcm(a, b) {
 
 function checkIntegers(name, a, b) {
 	if (!Number.isInteger(a) || !Number.isInteger(b)) {
-		throw new Error(name + " needs two integers, not " + a + " and " + b);
+		throw new TypeError(name + " needs two integers, not " + a + " and " + b);
 	}
 }

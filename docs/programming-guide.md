@@ -185,8 +185,11 @@ print(people.map(p => p.name).join(", "));   // Bob, Cy, Ann
 
 ## 3. Your own kinds of errors
 
-`catch` gets the errors thrown with `throw`, failed input / output and invalid
-JSON (see [Errors](language-reference.md#12-errors)).
+`catch` gets the errors thrown with `throw new Error(…)`, failed input / output
+and invalid JSON (see [Errors](language-reference.md#12-errors)). A mistake of
+the caller, such as an argument of the wrong kind, is no such error: throw a
+`TypeError` (`throw new TypeError("…")`), which ends the script as the builtins'
+`TypeError`s do, so that no `catch` hides it.
 
 To tell your own errors apart, give them a name. `throw` takes only `Error`
 objects, and a class cannot extend `Error`, so the name is a property: a small

@@ -97,3 +97,6 @@ interface Shape { area(); }
 
 class Square implements Shape { area() { return 1; } }
 //           ^^^^^^^^^^ storage.type.tinyscript
+
+throw new TypeError("no");
+//        ^^^^^^^^^ support.class.builtin.tinyscript

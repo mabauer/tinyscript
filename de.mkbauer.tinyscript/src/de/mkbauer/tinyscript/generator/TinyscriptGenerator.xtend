@@ -1175,6 +1175,21 @@ class TinyscriptGenerator   {
 			E.prototype = JsError.prototype;
 			return E;
 		})(globalThis.Error);
+		// Like the interpreter: new TypeError(message), the message is a string; throw of one is a
+		// programming error (__ts_catchable). The prototype stays TypeError.prototype, so the
+		// TypeErrors of node and of the prelude are instances as well
+		globalThis.TypeError = (function (JsTypeError) {
+			const T = function TypeError(message) {
+				if (message !== undefined && typeof message !== "string") {
+					throw new JsTypeError("TypeError() needs a string as message, not " + __ts_type(message));
+				}
+				return Reflect.construct(JsTypeError, arguments.length > 0 ? [message] : [], new.target || T);
+			};
+			T.prototype = JsTypeError.prototype;
+			Reflect.defineProperty(JsTypeError.prototype, "constructor", { value: T, writable: true, configurable: true, enumerable: false });
+			Object.setPrototypeOf(T, Error);
+			return T;
+		})(globalThis.TypeError);
 
 		// Like the interpreter: builtins cannot be replaced or extended. Everything the builtins
 		// reach through their properties and prototypes is frozen, except System.args.
@@ -1184,7 +1199,7 @@ class TinyscriptGenerator   {
 		// gives the object a property of its own, as in the interpreter (SES does the same).
 		(function () {
 			const readOnly = key => new TypeError("Cannot set '" + __ts_JsString(key) + "': builtins are read-only");
-			for (const prototype of [Object.prototype, Function.prototype, Error.prototype]) {
+			for (const prototype of [Object.prototype, Function.prototype, Error.prototype, TypeError.prototype]) {
 				for (const key of Reflect.ownKeys(prototype)) {
 					const descriptor = Reflect.getOwnPropertyDescriptor(prototype, key);
 					if (!("value" in descriptor) || !descriptor.configurable) {
@@ -1206,7 +1221,7 @@ class TinyscriptGenerator   {
 				}
 			}
 			const seen = new globalThis.Set();
-			const pending = [Object, Function, String, Array, Map, Set, Error, Number, parseInt, parseFloat, isNaN, Math, JSON, range,
+			const pending = [Object, Function, String, Array, Map, Set, Error, TypeError, Number, parseInt, parseFloat, isNaN, Math, JSON, range,
 				System, print, __ts_Range.prototype];
 			while (pending.length > 0) {
 				const object = pending.pop();

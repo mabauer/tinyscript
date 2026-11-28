@@ -635,6 +635,10 @@ Throws an error: an `Error` object (see
 / `catch` catches it, the error ends the script; the REPL prints it with the
 stack trace as `TinyscriptError: message`.
 
+`throw new TypeError(message)` reports a programming error, such as an argument
+of the wrong kind, as the builtins do: `catch` does not get it, and it ends the
+script (see [Programming errors](#programming-errors)).
+
 ```
 function parse(line) {
     if (!line.includes(",")) {
@@ -662,10 +666,11 @@ object with `e.name` and `e.message`. `e` is a variable of the `catch` block (it
 can be assigned, as in Javascript). Without the variable, `catch { … }` ignores
 the error. There is no `finally`.
 
-Only the errors a script can expect are caught: those thrown with `throw`,
-failed input / output and `JSON.parse` of invalid JSON. Programming errors such
-as a `TypeError` or a failed `assert` end the script, also inside `try` (see
-[Errors](#12-errors) for the full list).
+Only the errors a script can expect are caught: those thrown with
+`throw new Error(…)`, failed input / output and `JSON.parse` of invalid JSON.
+Programming errors such as a `TypeError` (also one thrown with
+`throw new TypeError(…)`) or a failed `assert` end the script, also inside `try`
+(see [Errors](#12-errors) for the full list).
 
 `throw e;` in a `catch` block throws the caught error again, with its original
 place and stack trace (unless its message was changed). `return`, `break` and
@@ -1622,10 +1627,11 @@ print(System.currentTimeMillis() - start);   // elapsed ms
 const file = System.args.length > 0 ? System.args[0] : "input.txt";
 ```
 
-### `Error`
+### `Error`, `TypeError`
 
-`new Error(message)` creates an error object for `throw`: see
-[Errors that `catch` gets](#errors-that-catch-gets).
+`new Error(message)` creates an error object for `throw` that `catch` gets,
+`new TypeError(message)` one for a programming error that ends the script: see
+[Errors](#12-errors).
 
 ### File access
 
@@ -1726,7 +1732,8 @@ gets every error; a broad `catch (e) { return null; }` cannot hide a typo.
   (`f.length`) or a builtin (`const m = Math; m.PI = 3`), to a character of a
   string or to a key of an array other than its indexes and `length`, `new` of
   something that is no constructor, a value that does not fit a pattern or
-  cannot be iterated.
+  cannot be iterated; wrong arguments of a function of a `std:` module; and a
+  `TypeError` thrown by the script (`throw new TypeError("…")`).
 - **`ReferenceError`:** a function uses a variable whose declaration has not run
   yet ("x is used before its declaration").
 - **A failed `assert`.**
@@ -1747,14 +1754,30 @@ In the `catch` block, the error is always an `Error` object with a `name` and a
 
 | Error                                      | `e.name`        | Example of `e.message`                           |
 | ------------------------------------------ | --------------- | ------------------------------------------------ |
-| Thrown with `throw`                        | `"Error"`       | The message given to `new Error(…)`              |
+| Thrown with `throw new Error(…)`           | `"Error"`       | The message given to `new Error(…)`              |
 | Failed input / output (`std:fs`, `std:io`) | `"IOError"`     | `Cannot read file "data.txt": not found`         |
 | `JSON.parse` of a text that is no JSON     | `"SyntaxError"` | `JSON.parse: expected a key in double quotes, …` |
 
 `new Error(message)` (or `Error(message)`) creates an error object for `throw`:
 `e.message`, `e.name` (`"Error"`) and `e.toString()` (`"Error: message"`) as in
-Javascript; the message must be a string. There are no subclasses like
-`TypeError` and no stack property.
+Javascript; the message must be a string. There is no stack property.
+
+`new TypeError(message)` creates an error object for a programming error, as in
+Javascript (`e.name` is `"TypeError"`, `e instanceof Error` is `true`), but
+`throw` of one ends the script like a `TypeError` of a builtin: `catch` does not
+get it. Use it where a function of your own gets arguments of the wrong kind:
+
+```
+function area(w, h) {
+    if (typeof w != "number" || typeof h != "number") {
+        throw new TypeError("area needs two numbers, not " + typeof w + " and " + typeof h);
+    }
+    return w * h;
+}
+```
+
+The other kinds of Javascript (`RangeError`, `SyntaxError` …) do not exist; an
+`Error` with the name `"TypeError"` is still an `Error` that `catch` gets.
 
 To tell your own errors apart, give them a name (`e.name = "ParseError";`): see
 [Your own kinds of errors](programming-guide.md#3-your-own-kinds-of-errors).
@@ -1905,8 +1928,9 @@ print(area(2), unit, geo.area(1));
 
 The `std:` modules come with tinyscript. `std:array`, `std:string` and
 `std:math` are written in tinyscript (in the core bundle under `/std`); `std:fs`
-and `std:io` are native. An error inside one of them, e.g. a wrong format for
-`parse`, is reported at the call in your script.
+and `std:io` are native. Wrong arguments are a `TypeError`, as for the builtins
+(a programming error that `catch` does not get), reported at the call in your
+script, e.g. a wrong format for `parse`.
 
 ```
 import sum from "std:array";
@@ -1930,8 +1954,9 @@ They work on anything the `for` loop goes through: arrays, ranges, strings,
 characters, so `contains("abc", "bc")` is `false` (use `"abc".includes("bc")`);
 the elements of a `Map` are `[key, value]` pairs, which `==` never matches (use
 `m.has(key)`). `min` and `max` compare as `<` does, so the elements must be all
-numbers or all strings; with no elements they throw an `Error`. `max(values)` is
-`Math.max(...values)`, but without a limit on the number of elements.
+numbers or all strings; with no elements they are a `TypeError` (as
+`[].reduce(f)`: check `items.length` before). `sum` needs numbers. `max(values)`
+is `Math.max(...values)`, but without a limit on the number of elements.
 
 #### `std:string`
 
@@ -1979,7 +2004,7 @@ for (const [x, y] : findAll("mul({:d},{:d})", memory)) { … }
   not `[12, 3]`. In return, the time is linear in the length of the text.
 - Named fields (`{x:d}`), the other types of Python's library and its case
   insensitivity are not supported. A malformed format (`{:x}`, a single `}`) is
-  an `Error`.
+  a `TypeError`: the format is part of the program, not of the input.
 
 #### `std:math`
 
@@ -1990,8 +2015,8 @@ Integer helpers that `Math` (a global, as in Javascript) does not have:
 | `gcd(a, b)` | the greatest common divisor of two integers: `gcd(12, 18)` is `6`                         |
 | `lcm(a, b)` | the least common multiple: `lcm(4, 6)` is `12`; for several numbers `numbers.reduce(lcm)` |
 
-Both need integers (otherwise an `Error`). Results beyond 2^53 are not exact, as
-for all numbers.
+Both need integers (otherwise a `TypeError`). Results beyond 2^53 are not exact,
+as for all numbers.
 
 #### `std:fs`
 

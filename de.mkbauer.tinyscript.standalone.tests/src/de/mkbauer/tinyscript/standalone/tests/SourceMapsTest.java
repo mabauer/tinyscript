@@ -80,7 +80,7 @@ public class SourceMapsTest extends TinyscriptTranspilerTestBase {
         // An error inside std: is shown at the call, as by the interpreter
         Path std = Files.writeString(tempDir.resolve("std.tys"), "import min from \"std:array\";\nprint(1);\nprint(min([]));\n");
         String stdErrors = nodeErrors(std);
-        assertTrue(stdErrors.startsWith("Error: min: there are no elements\n    print(min([]));\n"), stdErrors);
+        assertTrue(stdErrors.startsWith("TypeError: min: there are no elements\n    print(min([]));\n"), stdErrors);
         assertFalse(stdErrors.contains("std:"), stdErrors);
         assertTrue(stdErrors.endsWith("    at global(" + std + ":3)\n"), stdErrors);
     }
