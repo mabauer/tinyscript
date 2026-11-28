@@ -819,6 +819,10 @@ public class TinyscriptValidator extends AbstractTinyscriptValidator {
 	 * literal or the result of an operator of the wrong kind. "a" - 1, [1] + 1, 1 < "2", x -= "a"
 	 * fail whenever they run, in both backends, so they are errors before the run.
 	 */
+	private static boolean isMissingKind(String kind) {
+		return Kinds.NULL.equals(kind) || Kinds.UNDEFINED.equals(kind);
+	}
+
 	@Check
 	public void checkOperandKinds(BinaryExpression expression) {
 		BinaryOperator op = expression.getOp();
@@ -835,6 +839,9 @@ public class TinyscriptValidator extends AbstractTinyscriptValidator {
 			if (!checkNumber(op, expression.getLeft()))
 				checkNumber(op, expression.getRight());
 		}
+		// "a" + null: undefined or null next to a string is a mistake (a TypeError when it runs)
+		else if (op == BinaryOperator.ADD && (Kinds.STRING.equals(left) && isMissingKind(right) || isMissingKind(left) && Kinds.STRING.equals(right)))
+			error("'+' joins a string with " + (isMissingKind(left) ? left : right) + ": write the text you mean", null);
 		else if (op == BinaryOperator.ADD && left != null && right != null && !left.equals(Kinds.STRING) && !right.equals(Kinds.STRING)
 				&& !(left.equals(Kinds.NUMBER) && right.equals(Kinds.NUMBER)) && !(left.equals(Kinds.ARRAY) && right.equals(Kinds.ARRAY))) {
 			if (left.equals(Kinds.ARRAY) || right.equals(Kinds.ARRAY))

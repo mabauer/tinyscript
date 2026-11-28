@@ -40,8 +40,11 @@ public class StrictnessTest extends TinyscriptTranspilerTestBase {
         assertSameFailure("const n = null; print(1 + n);");
         assertSameFailure("let u; print(u + 1);");
         assertSameFailure("const o = {}; print(o + 1);");
-        String code = "let u; print(1 + 2); print(\"a\" + 1); print(1 + \"a\"); print(\"x\" + true); print(\"x\" + u); print(\"x\" + null);";
-        assertSameOutput("3\na1\n1a\nxtrue\nxundefined\nxnull\n", code);
+        String code = "let u; print(1 + 2); print(\"a\" + 1); print(1 + \"a\"); print(\"x\" + true); print(`x${u}`);";
+        assertSameOutput("3\na1\n1a\nxtrue\nxundefined\n", code);
+        // A string and undefined or null: a forgotten value (PlusMissingValueTest)
+        assertSameFailure("let u; print(\"x\" + u);");
+        assertSameFailure("const n = null; print(n + \"x\");");
     }
 
     @Test

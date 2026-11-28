@@ -61,18 +61,16 @@ What is too complicated, and where the language does not follow its own line
 the README and the 92 example and `std:` files; the cases below were run in the
 REPL (jar of 2026-11-24).
 
-**Decided, in this order** (done: frozen builtins, only constants exported,
-`TypeError`s of the `std:` modules, assignment as a statement, conditions only
-booleans, no silent failures in the prototype layer):
+**Decided and done:** frozen builtins, only constants exported, `TypeError`s of
+the `std:` modules, assignment as a statement, conditions only booleans, no
+silent failures in the prototype layer, template strings with names and paths,
+and `undefined` / `null` next to a string in `+` as a `TypeError`.
 
-1. **`+` with a string and `undefined` / `null` is a `TypeError`** (2026-11-28,
-   replaces "`+` does not convert"): `"v: " + undefined` gives `"v: undefined"`
-   today, a forgotten value that slips through, as `null` / `undefined` did in
-   conditions. Numbers, booleans and objects keep converting (`"n = " + 42`), so
-   programs need no migration; a migration of all string concatenations to
-   template strings was tried and dropped (282 chains in the examples, ~50 test
-   snippets, readability not always better). Template strings hold only names
-   and paths (decided 2026-11-28: simpler to read, and one token for the lexer).
+The language review is done; what is left of it is below ("Open, not decided"
+and "Kept for now"). On the way, a migration of all string concatenations to
+template strings was tried and dropped (282 chains in the examples, ~50 test
+snippets, readability not always better): `+` keeps converting numbers, booleans
+and objects.
 
 **Open, not decided:**
 

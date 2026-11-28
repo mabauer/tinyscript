@@ -26,6 +26,7 @@ export function lcm(a, b) {
 
 function checkIntegers(name, a, b) {
 	if (!Number.isInteger(a) || !Number.isInteger(b)) {
-		throw new TypeError(name + " needs two integers, not " + a + " and " + b);
+		// A template, since a or b may be undefined (gcd(4)), which + does not join with a string
+		throw new TypeError(`${name} needs two integers, not ${a} and ${b}`);
 	}
 }

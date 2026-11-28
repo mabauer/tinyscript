@@ -168,8 +168,9 @@ s[0] = "H";     // TypeError: Strings cannot be changed
   character by their codes: upper case comes before lower case (`"B" < "a"`), a
   prefix before the longer string (`"a" < "ab"`), and digits are characters
   (`"10" < "9"`; convert with `Number` to compare numbers).
-- **`+` concatenates** a string and any value (see [Arithmetic](#arithmetic));
-  nothing else converts between strings and numbers silently.
+- **`+` concatenates** a string and any value except `undefined` and `null` (see
+  [Arithmetic](#arithmetic)); nothing else converts between strings and numbers
+  silently.
 
 The methods of strings: see [`String`](#string).
 
@@ -351,10 +352,14 @@ string and a value; anything else (`1 + true`, `1 - "a"`, `undefined + 1`) is a
 `TypeError` instead of a silent `NaN`. Division by zero, the sign of `%` and
 `NaN`: see [Numbers](#numbers).
 
-With a string, `+` converts the other value to a string: `undefined` and `null`
-as `"undefined"` / `"null"`, an object with a `toString` method written in
-tinyscript by calling it, other values in their usual form. tinyscript does not
-support `valueOf` (it would convert objects implicitly in operators).
+With a string, `+` converts the other value to a string: an object with a
+`toString` method written in tinyscript by calling it, other values in their
+usual form. `undefined` or `null` next to a string is a `TypeError` (unlike
+Javascript): it is almost always a forgotten value (`"name: " + o.name` with no
+`name`), which would show as `"name: undefined"`. Give a default with `??`
+(`o.name ?? "none"`), or convert it on purpose with `String(x)` or a template
+string (`` `name: ${o.name}` ``). tinyscript does not support `valueOf` (it
+would convert objects implicitly in operators).
 
 ```
 print("n = " + 42);          // n = 42
