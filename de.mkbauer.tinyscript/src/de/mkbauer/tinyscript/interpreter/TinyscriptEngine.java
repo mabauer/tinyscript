@@ -71,6 +71,7 @@ import de.mkbauer.tinyscript.ts.Reference;
 import de.mkbauer.tinyscript.ts.ReturnStatement;
 import de.mkbauer.tinyscript.ts.Statement;
 import de.mkbauer.tinyscript.ts.StringLiteral;
+import de.mkbauer.tinyscript.ts.TemplateLiteral;
 import de.mkbauer.tinyscript.ts.Tinyscript;
 import de.mkbauer.tinyscript.ts.TsFactory;
 import de.mkbauer.tinyscript.ts.TsPackage;
@@ -440,6 +441,8 @@ public class TinyscriptEngine {
 			return caseGroupingExpression((GroupingExpression) object);
 		case TsPackage.NUMBER_LITERAL:
     		return caseNumberLiteral((NumberLiteral) object);
+		case TsPackage.TEMPLATE_LITERAL:
+			return caseTemplateLiteral((TemplateLiteral) object);
 		case TsPackage.STRING_LITERAL:
     		return caseStringLiteral((StringLiteral) object);
 		case TsPackage.BOOLEAN_LITERAL:
@@ -1323,6 +1326,44 @@ public class TinyscriptEngine {
     	return TSValue.of(expr.getValue()); 
     }
     
+    /**
+     * `Hello ${name}, ${point.x}`: the texts, and the values of the names and paths in the text
+     * form of String(x) and print.
+     */
+    public TSValue caseTemplateLiteral(TemplateLiteral expr) {
+    	StringBuilder result = new StringBuilder();
+    	for (de.mkbauer.tinyscript.Templates.Part part : de.mkbauer.tinyscript.Templates.parse(expr.getValue())) {
+    		switch (part) {
+    			case de.mkbauer.tinyscript.Templates.Text text -> result.append(text.text());
+    			case de.mkbauer.tinyscript.Templates.Path path -> result.append(TSObject.stringify(pathValue(path, expr)));
+    		}
+    	}
+    	String text = result.toString();
+    	recordStringCreation(text);
+    	return TSValue.of(text);
+    }
+
+    // The value of a path in a template: a variable (or this), then its properties
+    private TSValue pathValue(de.mkbauer.tinyscript.Templates.Path path, TemplateLiteral expr) {
+    	TSValue value;
+    	if (path.first().equals("this")) {
+    		TSObject thisRef = currentContext.getThisRef();
+    		value = thisRef != null ? thisRef : TSValue.UNDEFINED;
+    	}
+    	else
+    		value = currentContext.lookup(path.first());
+    	String text = path.first();
+    	for (String key : path.names().subList(1, path.names().size())) {
+    		if (value == TSValue.UNDEFINED || value == TSValue.NULL)
+    			throw new TinyscriptTypeError("Cannot read '" + key + "' of " + text + ": it is " + value.asString(), expr);
+    		if (!(value instanceof TSObject) && !value.isString())
+    			throw new TinyscriptTypeError("Cannot read '" + key + "' of " + text + ": " + value.kindText() + " has no properties", expr);
+    		value = getProperty(TSObject.toObject(this, value), TSValue.of(key));
+    		text = text + "." + key;
+    	}
+    	return value;
+    }
+
     public TSValue caseStringLiteral(StringLiteral expr) {
     	String result = expr.getValue();
     	recordStringCreation(result);

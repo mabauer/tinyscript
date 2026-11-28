@@ -38,6 +38,7 @@ import de.mkbauer.tinyscript.ts.ReturnStatement;
 import de.mkbauer.tinyscript.ts.Statement;
 import de.mkbauer.tinyscript.ts.SpreadElement;
 import de.mkbauer.tinyscript.ts.StringLiteral;
+import de.mkbauer.tinyscript.ts.TemplateLiteral;
 import de.mkbauer.tinyscript.ts.Tinyscript;
 import de.mkbauer.tinyscript.ts.TsPackage;
 import de.mkbauer.tinyscript.ts.Unary;
@@ -581,13 +582,54 @@ public class TinyscriptValidator extends AbstractTinyscriptValidator {
 	 */
 	@Check
 	public void checkThisInsideAFunction(Reference reference) {
-		if (!reference.isThis())
-			return;
-		for (EObject container = reference.eContainer(); container != null; container = container.eContainer()) {
+		if (reference.isThis() && !insideAFunction(reference))
+			error(THIS_OUTSIDE, null);
+	}
+
+	private static final String THIS_OUTSIDE = "'this' is undefined outside a function (an arrow function takes 'this' from where it is written)";
+
+	// Inside a function written with function (or a method), where this is set by the call
+	private static boolean insideAFunction(EObject element) {
+		for (EObject container = element.eContainer(); container != null; container = container.eContainer()) {
 			if (container instanceof FunctionDefinition && !(container instanceof ArrowFunction))
-				return;
+				return true;
 		}
-		error("'this' is undefined outside a function (an arrow function takes 'this' from where it is written)", null);
+		return false;
+	}
+
+	@Inject
+	private org.eclipse.xtext.scoping.IScopeProvider scopeProvider;
+
+	/**
+	 * The names in the ${…} of a template string are names as any other: unknown ones are an
+	 * error before the run, and this only inside a function. (What else ${…} may hold, the value
+	 * converter checks: a name or a path.)
+	 */
+	@Check
+	public void checkTemplateNames(TemplateLiteral template) {
+		if (template.getValue() == null)
+			return;
+		List<de.mkbauer.tinyscript.Templates.Part> parts;
+		try {
+			parts = de.mkbauer.tinyscript.Templates.parse(template.getValue());
+		}
+		catch (de.mkbauer.tinyscript.Templates.TemplateException e) {
+			return;
+		}
+		org.eclipse.xtext.scoping.IScope scope = null;
+		for (de.mkbauer.tinyscript.Templates.Part part : parts) {
+			if (!(part instanceof de.mkbauer.tinyscript.Templates.Path path))
+				continue;
+			if (path.first().equals("this")) {
+				if (!insideAFunction(template))
+					error(THIS_OUTSIDE, TsPackage.Literals.TEMPLATE_LITERAL__VALUE);
+				continue;
+			}
+			if (scope == null)
+				scope = scopeProvider.getScope(template, TsPackage.Literals.REFERENCE__ID);
+			if (scope.getSingleElement(org.eclipse.xtext.naming.QualifiedName.create(path.first())) == null)
+				error("Unknown name '" + path.first() + "' in ${" + path + "}", TsPackage.Literals.TEMPLATE_LITERAL__VALUE);
+		}
 	}
 
 	/**

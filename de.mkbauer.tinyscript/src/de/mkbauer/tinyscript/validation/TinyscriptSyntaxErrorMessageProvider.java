@@ -97,8 +97,12 @@ public class TinyscriptSyntaxErrorMessageProvider extends SyntaxErrorMessageProv
 		if (isNumberWithDot(context, previous) && isName(context, offending))
 			return "A method of a number literal needs parentheses, as in Javascript: ("
 					+ before.substring(0, before.length() - 1) + ")." + text + "(…)";
+		// A template string without its closing ` (the lexer gives the ` alone)
 		if (text.equals("`"))
-			return "Template strings (`…`) are not supported: build strings with +, e.g. \"Hello \" + name";
+			return "A template string needs a closing `";
+		// f`…`: a template right after a name or a call
+		if (text.startsWith("`") && previous != null && (isName(context, previous) || before.equals(")") || before.equals("]")))
+			return "Tagged templates (f`…`) are not supported: call the function with a template string, f(`…`)";
 		String arrowParametersHint = arrowParametersHint(tokens, index, text, before);
 		if (arrowParametersHint != null)
 			return arrowParametersHint;
@@ -533,6 +537,9 @@ public class TinyscriptSyntaxErrorMessageProvider extends SyntaxErrorMessageProv
 	 * The ANTLR messages in plain words: "missing ';' at 'print'" becomes "Missing ';' before 'print'".
 	 */
 	static String inPlainWords(String message) {
+		// The lexer reached the end of the input inside a template string
+		if (message.equals("mismatched character '<EOF>' expecting '`'"))
+			return "A template string needs a closing `";
 		Matcher m = MISSING.matcher(message);
 		if (m.matches())
 			return m.group(2).equals("'<EOF>'") ? "Missing " + name(m.group(1)) + " at the end of the input"

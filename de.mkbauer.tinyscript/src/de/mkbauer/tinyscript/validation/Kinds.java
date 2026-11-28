@@ -13,6 +13,7 @@ import de.mkbauer.tinyscript.ts.NullObject;
 import de.mkbauer.tinyscript.ts.NumberLiteral;
 import de.mkbauer.tinyscript.ts.ObjectInitializer;
 import de.mkbauer.tinyscript.ts.StringLiteral;
+import de.mkbauer.tinyscript.ts.TemplateLiteral;
 import de.mkbauer.tinyscript.ts.Unary;
 import de.mkbauer.tinyscript.ts.UndefinedLiteral;
 
@@ -37,6 +38,7 @@ final class Kinds {
 			case null -> null;
 			case NumberLiteral literal -> NUMBER;
 			case StringLiteral literal -> STRING;
+			case TemplateLiteral literal -> STRING;
 			case BooleanLiteral literal -> BOOLEAN;
 			case NullObject literal -> NULL;
 			case UndefinedLiteral literal -> UNDEFINED;

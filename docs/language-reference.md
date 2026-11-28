@@ -126,8 +126,30 @@ no difference, with these escape sequences:
 | `\u00e4`         | The character with this UTF-16 code (four hex digits) |
 
 Any other escape is a syntax error, also those that Javascript knows (`\x41`,
-`\0`, `\/`, `\u{1F600}`). There are no template literals (`` `…` ``): build
-strings with `+`.
+`\0`, `\/`, `\u{1F600}`).
+
+**Template strings** put values into a text:
+
+```
+const name = "Ada";
+const n = 3;
+print(`Hello ${name}, you have ${n} new messages`);   // Hello Ada, you have 3 new messages
+const p = { x: 1, y: 2 };
+print(`(${p.x}, ${p.y})`);                            // (1, 2)
+```
+
+- `${…}` holds a name or a path (`count`, `point.x`, `this.name`), not any
+  expression as in Javascript: compute a value first (`const total = a + b;`,
+  then `` `sum: ${total}` ``), or join with `+`. So a template stays easy to
+  read, and `${a + 1}` or `${f()}` is an error that says so.
+- The value is converted as `String(x)` and `print` do (strings inside arrays
+  and objects in quotes, an object with its own `toString` by calling it), also
+  `null` and `undefined`. A path reads properties as `o.x` does.
+- The escapes of string literals work, and `` \` `` and `\$` write a backtick or
+  a `$` before `{`; a `$` alone is just a `$`. A template string may span lines;
+  a line break in it is `\n`.
+- A template string is a string: `` `a` == "a" ``. There are no tagged templates
+  (`` f`…` ``) and no `String.raw`.
 
 ```
 const s = "hello";
@@ -1710,7 +1732,7 @@ reported as a `TinyscriptSyntaxError`:
 
 - **Syntax:** a missing `;` or brace, and what tinyscript leaves out of
   Javascript, with a hint what to write instead (`var`, `switch`, `finally`,
-  template literals, the counting `for` loop, `extends`, an assignment inside an
+  tagged templates, the counting `for` loop, `extends`, an assignment inside an
   expression such as `if (x = 2)` or `a = b = 1`).
 - **Names:** an unknown name, a variable used above its declaration in the same
   block, a name declared twice in a scope ("Duplicate identifier"), assigning to
@@ -1868,7 +1890,9 @@ instead.
 
 Syntax:
 
-- **Template literals** — no backtick strings; build strings with `+`
+- **Expressions in `${…}`** of template strings — only names and paths
+  (`${p.x}`); compute the value first. No tagged templates (`` f`…` ``) and no
+  `String.raw`
 - **Regular expressions** — no regex literals or `RegExp`; to read structured
   text, use `parse` / `findAll` of `std:string`
 - **`switch`** — use `if` / `else if`
@@ -2137,6 +2161,7 @@ Reserved (a syntax error with a hint what to write instead): `var`, `finally`,
 ```
 42        3.14      1e6       // numbers
 "hello"   'world'             // strings
+`n = ${n}`                    // template string (names and paths in ${…})
 true      false               // booleans
 null      undefined           // null, undefined
 [1, 2, 3]                    // array
