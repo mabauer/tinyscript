@@ -97,11 +97,6 @@ booleans):
   field, although the constructor is meant to be the one place for fields;
   sealing them after the constructor works in node too); `a[5] = 2` on an array
   of length 1 fills the gap with `undefined`.
-- **The same syntax with another meaning than in Javascript:**
-  `import a from "./m"` is Javascript's default import, and `for (const x : xs)`
-  differs in every program without a gain (`of` and `import { a, b }` would
-  follow the rule "Javascript-compatible where it exists there"); the bitwise
-  operators work on 53 bits instead of 32.
 - **`System` is a global that Javascript does not have,** against the rule that
   additions go into modules: `System.args` and `currentTimeMillis` would fit a
   `std:` module.
@@ -301,3 +296,17 @@ functions about 0.35 µs.
 - **`Date`**: `System.currentTimeMillis()` is enough.
 - **A protected call as in Lua** (`attempt(() => …)` with `r.ok`, `r.value`)
   instead of `try` / `catch`.
+- **Javascript's syntax for imports and the `for` loop** (2026-11-28, language
+  review): `import a, b from "./m"` stays, although in Javascript
+  `import a from` is the default import, and `for (const x : items)` stays
+  instead of `of`. Both are established in all programs and documents; the
+  generator translates them, so the difference only matters when reading or
+  porting code.
+- **32-bit bitwise operators as in Javascript** (2026-11-28, language review):
+  they stay on integers up to 2^53, which Advent of Code needs (2024 day 17
+  shifts values around 2^48, day 22 computes `secret << 11` up to 2^35; with 32
+  bits both would be wrong without an error). Both backends agree (the generator
+  uses `BigInt`). The price: Javascript code that relies on cutting to 32 bits
+  (hashes with `| 0`, seeded random generators such as xorshift32, `1 << 31`)
+  gives other numbers when ported, until a value passes 2^53 (a `TypeError`).
+  Possibly later: a warning for the idiom `x | 0`, pointing to `Math.trunc(x)`.
