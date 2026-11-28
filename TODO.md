@@ -119,8 +119,6 @@ booleans):
   array patterns are strict, object patterns are not (`const { nope } = "abc";`
   runs); `isNaN("x")` fails, `Number.isInteger("x")` is `false`; own kinds of
   errors are told apart by the string in `e.name`, where a typo stays silent.
-- **Bug:** a compile-time error in an imported module shows the place in the
-  module (`m2.tys:1:32`) with the source line of the importing file.
 
 **Kept for now, to be looked at again:**
 

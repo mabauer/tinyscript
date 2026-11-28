@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import de.mkbauer.tinyscript.TinyscriptDiagnostics;
 import de.mkbauer.tinyscript.TinyscriptRuntimeException;
 import de.mkbauer.tinyscript.TinyscriptSyntaxError;
 import de.mkbauer.tinyscript.interpreter.FileSystemModuleLoader;
@@ -363,6 +364,25 @@ public class ModulesTest extends TinyscriptTranspilerTestBase {
         assertRejected("import a, a from \"./m\";");
         assertRejected("import a from \"./m\";\nlet a = 1;");
         assertRejected("import * as a from \"./m\";\nfunction a() { }");
+    }
+
+    @Test
+    public void testAnErrorInAModuleShowsTheLineOfTheModule() throws IOException {
+        // Not the line with the same number in the importing file (a bug until 0.31)
+        write("m2.tys", "export function tau() {\n    return Math.TAU;\n}\n");
+        Path main = write("main.tys", "import * as m from \"./m2\";\nprint(\"main line 2\");\nprint(m.tau());\n");
+        // (indented by 4, the line itself by 4 more)
+        String excerpt = "        return Math.TAU;\n               ^\n";
+        TinyscriptSyntaxError e = assertThrows(TinyscriptSyntaxError.class, () -> runModule(main));
+        assertEquals(excerpt, TinyscriptDiagnostics.excerpt(e));
+        // The same where the generator loads the module (tinyscript --node)
+        e = assertThrows(TinyscriptSyntaxError.class, () -> transpileModule(main));
+        assertEquals(excerpt, TinyscriptDiagnostics.excerpt(e));
+        // A line that the importing file does not have
+        write("m3.tys", "export function f() {\n    return 1;\n}\nexport const x = f(;\n");
+        Path main3 = write("main3.tys", "import * as m from \"./m3\";\nprint(m.x);\n");
+        e = assertThrows(TinyscriptSyntaxError.class, () -> runModule(main3));
+        assertEquals("    export const x = f(;\n    " + " ".repeat(19) + "^\n", TinyscriptDiagnostics.excerpt(e));
     }
 
     @Test

@@ -69,6 +69,9 @@ public final class TinyscriptDiagnostics {
 	 * place is unknown.
 	 */
 	public static String excerpt(TinyscriptRuntimeException e) {
+		// An error in an imported module, reported at the import: the module's line
+		if (e instanceof TinyscriptSyntaxError syntaxError && syntaxError.getSource() != null)
+			return excerpt(syntaxError.getSource(), syntaxError.getAffectedLine(), syntaxError.getAffectedColumn());
 		if (e.getNode() == null || NodeModelUtils.getNode(e.getNode()) == null)
 			return "";
 		String source = NodeModelUtils.getNode(e.getNode()).getRootNode().getText();

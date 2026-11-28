@@ -7,6 +7,9 @@ public class TinyscriptSyntaxError extends TinyscriptRuntimeException {
 	private int line = 0;
 
 	private int column = 0;
+
+	// The text of the file with the error, where it is not the one of the node (an imported module)
+	private String source = null;
 	
 	public TinyscriptSyntaxError(String message) {
 		super(message);
@@ -21,6 +24,22 @@ public class TinyscriptSyntaxError extends TinyscriptRuntimeException {
 		this.filename = filename;
 		this.line = line;
 		this.column = column;
+	}
+
+	/**
+	 * An error in the file {@code filename} with the text {@code source}, e.g. an imported module:
+	 * the excerpt shows its line, also when the error is reported at the import.
+	 */
+	public TinyscriptSyntaxError(String message, String filename, int line, int column, String source) {
+		this(message, filename, line, column);
+		this.source = source;
+	}
+
+	/**
+	 * The text of the file with the error, or null if it is the one of the node.
+	 */
+	public String getSource() {
+		return source;
 	}
 
 	public int getAffectedColumn() {
