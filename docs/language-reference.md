@@ -153,19 +153,30 @@ The methods of strings: see [`String`](#string).
 
 ### Conditions
 
-A condition (`if`, `while`, `assert`, `!`, `&&`, `||`, the callback of `filter`)
-must be:
+A condition (`if`, `while`, `assert`, `!`, `&&`, `||`, `? :`, the result of a
+callback of `filter`, `some`, `every`, `find` …) must be a boolean: `true` or
+`false`. Anything else is a `TypeError` that says how to compare
+(`The condition node is null, not a boolean: compare it, e.g. node != null`),
+and an error before the run where the syntax shows it (`if (1)`, `if (null)`,
+`!{}`).
 
-- a boolean,
-- `null` or `undefined`, which count as `false`, or
-- an object (including arrays and functions), which counts as `true`.
+In Javascript, `0`, `""`, `NaN`, `null` and `undefined` are false and every
+object is true, a common source of bugs: a valid `0` counts as missing, and a
+forgotten value slips through, e.g. a callback without `return` that gives
+`undefined` (`[1, 2, 3].filter(x => { x > 1; })` would be `[]`). So write the
+comparison:
 
-Numbers and strings are a `TypeError` ("Condition must be a boolean, not
-number"): in Javascript `0`, `""` and `NaN` are false although they are valid
-values, a common source of bugs. So `while (node)` and `if (o.child)` work,
-`if (count)` must be written `if (count > 0)`, `if (name)` as `if (name != "")`,
-and `if (i = 0)` (a typo for `==`) is an error. `&&` and `||` give `true` or
-`false`, not one of their operands (see Logical).
+| Javascript          | tinyscript              |
+| ------------------- | ----------------------- |
+| `while (node)`      | `while (node != null)`  |
+| `if (!o.child)`     | `if (o.child == null)`  |
+| `if (count)`        | `if (count > 0)`        |
+| `if (name)`         | `if (name != "")`       |
+| `if (items.length)` | `if (items.length > 0)` |
+
+`x != null` tests for `undefined` as well, since `null == undefined` (see
+[Comparison](#comparison)). `if (i = 0)` (a typo for `==`) is a syntax error.
+`&&` and `||` give `true` or `false`, not one of their operands (see Logical).
 
 ### `typeof`
 
@@ -407,11 +418,12 @@ const name = user && user.name;   // Javascript: the name; tinyscript: true or f
 ```
 
 Use `??` for a default value (`options ?? {}`, `counts.get(key) ?? 0`) and `?.`
-for a property of an object that may be `null` (`user?.name`). An operand that
-can never be a condition (an object, array or function literal, `new …`, a
-number or a string) is a compile-time error that says so. As in Javascript, `b`
-is only evaluated if needed, and `??` cannot be combined with `&&` or `||`
-without parentheses: write `(a ?? b) || c`.
+for a property of an object that may be `null` (`user?.name`); to test for a
+value, compare it (`user != null && user.name != ""`). An operand that can never
+be a condition (an object, array or function literal, `new …`, a number or a
+string) is a compile-time error that says so. As in Javascript, `b` is only
+evaluated if needed, and `??` cannot be combined with `&&` or `||` without
+parentheses: write `(a ?? b) || c`.
 
 ### Assignment
 
@@ -485,10 +497,9 @@ assignment is a statement): write `if (c) { … } else { b = 1; }`.
 assert condition;
 ```
 
-Throws an error if `condition` is `false` (or `null` / `undefined`; numbers and
-strings are a `TypeError`, see Conditions). A failed `assert` is a programming
-error: `catch` does not catch it. Useful for quick sanity checks during
-development:
+Throws an error if `condition` is `false` (anything but a boolean is a
+`TypeError`, see Conditions). A failed `assert` is a programming error: `catch`
+does not catch it. Useful for quick sanity checks during development:
 
 ```
 assert fibonacci(7) == 21;
@@ -1068,8 +1079,8 @@ Javascript, writing any other key is a `TypeError`, including `nums.x = 1`,
 
 The callbacks must be functions; the results of the callbacks of `filter`,
 `some`, `every`, `find`, `findIndex`, `findLast` and `findLastIndex` are
-conditions (a boolean, `null` / `undefined` or an object, see
-[Conditions](#conditions)).
+conditions: they must return `true` or `false` (see [Conditions](#conditions));
+a callback with a block body needs `return`.
 
 Without a comparison function, `sort` only sorts strings; unlike Javascript,
 which would sort numbers as strings (`[10, 9, 1].sort()` gives `[1, 10, 9]`),

@@ -821,20 +821,22 @@ public class TinyscriptValidator extends AbstractTinyscriptValidator {
 	}
 
 	/**
-	 * A condition (if, while, ?:, !, && / ||, assert) is a boolean, null / undefined or an object:
-	 * a number or a string is a TypeError whenever it runs (if (1), while (n - 1)). (= instead of
-	 * == is a syntax error: an assignment is a statement.)
+	 * A condition (if, while, ?:, !, && / ||, assert) is a boolean: anything else is a TypeError
+	 * whenever it runs, so where the syntax shows the kind (if (1), while (n - 1), if (null),
+	 * !{}), it is an error before the run. (= instead of == is a syntax error: an assignment is a
+	 * statement.)
 	 */
 	private void checkCondition(Expression condition) {
 		String kind = Kinds.kind(condition);
-		if (kind == Kinds.NUMBER || kind == Kinds.STRING) {
-			Expression inner = condition;
-			while (inner instanceof GroupingExpression grouping)
-				inner = grouping.getExpr();
-			String text = TinyscriptModelUtil.sourceText(inner);
-			error("The condition " + text + " is " + kind + ", not a boolean: compare it, e.g. "
-					+ (kind == Kinds.NUMBER ? text + " > 0" : text + " != \"\""), condition, null);
-		}
+		if (kind == null || kind == Kinds.BOOLEAN)
+			return;
+		Expression inner = condition;
+		while (inner instanceof GroupingExpression grouping)
+			inner = grouping.getExpr();
+		String text = TinyscriptModelUtil.sourceText(inner);
+		String compare = kind == Kinds.NUMBER ? ": compare it, e.g. " + text + " > 0"
+				: kind == Kinds.STRING ? ": compare it, e.g. " + text + " != \"\"" : "";
+		error("The condition " + text + " is " + kind + ", not a boolean" + compare, condition, null);
 	}
 
 	@Check
@@ -1019,8 +1021,9 @@ public class TinyscriptValidator extends AbstractTinyscriptValidator {
 
 	/**
 	 * && and || give true or false (as conditions do), not one of their operands as in
-	 * Javascript. So const cfg = options || {}; is always true: an object, array, function or
-	 * new ... as operand is always true, and a number or string is a TypeError at runtime.
+	 * Javascript. So const cfg = options || {}; is a mistake: an object, array, function, new …,
+	 * number or string as operand is no condition. These Javascript idioms get a message that
+	 * points to ?? and ?.; other operands are checked as conditions.
 	 */
 	@Check
 	public void checkAndOrOperandsCanBeConditions(BinaryExpression expression) {

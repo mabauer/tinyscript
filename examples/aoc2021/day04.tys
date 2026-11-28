@@ -54,7 +54,7 @@ class Board {
 
     wins(numbers_drawn) {
         const winning_sequence = this.winningRowOrColumn(numbers_drawn);
-        return (winning_sequence && winning_sequence.length > 0);
+        return winning_sequence != null && winning_sequence.length > 0;
     }
 
     score(numbers_drawn) {

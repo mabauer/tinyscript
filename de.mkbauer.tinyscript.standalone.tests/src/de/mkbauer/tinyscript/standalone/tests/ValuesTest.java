@@ -57,12 +57,15 @@ public class ValuesTest extends TinyscriptTranspilerTestBase {
 
     @Test
     public void testConditions() {
-        // Booleans, null / undefined (false) and objects (true); numbers and strings are a
-        // TypeError (see StrictnessTest)
+        // Only booleans; null / undefined, objects, numbers and strings are a TypeError
+        // (BooleanConditionsTest, StrictnessTest)
         String code = "function t(x) { if (x) { return \"t\"; } else { return \"f\"; } }\n"
                 + VALUES
-                + "print(t(u) + t(n) + t(b) + t(false) + t(f) + t(o) + t(a));";
-        assertSameOutput("fftfttt\n", code);
+                + "print(t(b) + t(false));";
+        assertSameOutput("tf\n", code);
+        for (String value : new String[] { "u", "n", "f", "o", "a" })
+            assertSameFailure(TinyscriptTypeError.class, "function t(x) { if (x) { return \"t\"; } else { return \"f\"; } }\n"
+                    + VALUES + "print(t(" + value + "));");
     }
 
     @Test

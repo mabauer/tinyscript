@@ -48,7 +48,7 @@ class Swarm {
     flash(todo) {
         while (todo.length > 0) {
             const first = todo.pop();
-            if (first) {
+            if (first != null) {
                 const neighbours = this.getNeighbours(first.x, first.y);
                 for (const n : neighbours) {
                     let level = this.getxy(n.x, n.y);

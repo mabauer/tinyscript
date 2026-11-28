@@ -56,13 +56,13 @@ public class StatementsTest extends TinyscriptInterpreterTestHelper {
 	}
 	
 	@Test
-	public void testIfConditionMustBeABooleanNullOrAnObject() {
-		// Numbers are no conditions (with a literal, if (2), already before the run)
+	public void testIfConditionMustBeABoolean() {
+		// Numbers, objects and null are no conditions (with a literal, if (2) or if (null), already before the run)
 		assertThrows(TinyscriptTypeError.class, () -> executeScriptFromString("let i=1; let two=2; if (two) {i=2;} else {i=3;}"));
 		assertThrows(TinyscriptTypeError.class, () -> executeScriptFromString("let i=1; let zero=0; i=zero; if (i) {i=2;} else {i=3;}"));
-		TSValue value = executeScriptFromString("let i=1; let o={}; if (o) {i=2;} else {i=3;} assert(i==2);");
-		assertTrue(value.asBoolean());
-		value = executeScriptFromString("let i=1; if (null) {i=2;} else {i=3;} assert(i==3);");
+		assertThrows(TinyscriptTypeError.class, () -> executeScriptFromString("let i=1; let o={}; if (o) {i=2;} else {i=3;}"));
+		assertThrows(TinyscriptTypeError.class, () -> executeScriptFromString("let i=1; let n=null; if (n) {i=2;} else {i=3;}"));
+		TSValue value = executeScriptFromString("let i=1; let o={}; if (o != null) {i=2;} else {i=3;} assert(i==2);");
 		assertTrue(value.asBoolean());
 	}
 

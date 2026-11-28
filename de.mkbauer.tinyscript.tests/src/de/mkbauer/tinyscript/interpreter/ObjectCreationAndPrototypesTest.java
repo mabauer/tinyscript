@@ -12,8 +12,8 @@ public class ObjectCreationAndPrototypesTest extends
 	
 	@Test
 	public void testHaveBuiltinBaseObjects() {
-		executeScriptFromString("assert (Object);");
-		executeScriptFromString("assert (Function);");
+		executeScriptFromString("assert (Object != null);");
+		executeScriptFromString("assert (Function != null);");
 	}
 	
 	@Test
@@ -22,7 +22,7 @@ public class ObjectCreationAndPrototypesTest extends
 		executeScriptFromString("assert (Object.__proto__ == Function.__proto__);");
 		executeScriptFromString("assert (Object.prototype == Object.__proto__.__proto__);");
 		executeScriptFromString("let obj = {}; assert ( Object.prototype == obj.__proto__);");
-		executeScriptFromString("assert (!Object.__proto__.__proto__.__proto__);");
+		executeScriptFromString("assert (Object.__proto__.__proto__.__proto__ == null);");
 	}
 	
 	@Test

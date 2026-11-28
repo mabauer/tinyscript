@@ -18,7 +18,7 @@ TypeScript (`examples/aoc20xx`).
 1. **Template strings.** `"" + x` occurs 18 times in the examples, e.g.
    `("" + (i + 1)).padStart(4)`; the most everyday addition, and
    Javascript-compatible. The lexer for `${…}` is real work in Xtext. With them,
-   `+` no longer converts (see the language review, item 2).
+   `+` no longer converts (see the language review, item 1).
 2. **Smaller:** assignment with a pattern (`[a, b] = [b, a];`), renaming in
    imports (`import a as x from …`), computed keys (`{ [k]: 1 }`), `Array.from`.
    More of Javascript's builtins: node has methods and constants that tinyscript
@@ -56,27 +56,15 @@ the README and the 92 example and `std:` files; the cases below were run in the
 REPL (jar of 2026-11-24).
 
 **Decided, in this order** (done: frozen builtins, only constants exported,
-`TypeError`s of the `std:` modules, assignment as a statement):
+`TypeError`s of the `std:` modules, assignment as a statement, conditions only
+booleans):
 
-1. **Conditions accept only booleans** (reverses the decision of 2026-11-22).
-   `null` / `undefined` as false lets a forgotten value through:
-   `[1, 2, 3].filter(x => { x > 1; })` is `[]` and
-   `function isValid(p) { p.x >= 0; }` is never true, both without an error. So
-   `if`, `while`, `assert`, `!`, `&&`, `||`, `? :` and the callbacks of
-   `filter`, `some`, `every`, `find` … need `true` or `false`; anything else is
-   a `TypeError`, before the run where the kind is known. `while (node)` becomes
-   `while (node != null)`; the message says so. This also ends
-   `const node = left || right;` giving `true` for two objects, and the special
-   case for literals (`options || {}`) becomes part of the general rule. The
-   examples have at most 22 conditions of this form (`== null` occurs 47 times);
-   README, reference, `Kinds`, the generator's checks and the examples change
-   with it.
-2. **`+` does not convert, once there are template strings** (Language, item 1).
+1. **`+` does not convert, once there are template strings** (Language, item 1).
    `"5" + 1` is `"51"` and `"v: " + undefined` is `"v: undefined"`: the one
    silent conversion left, and the case of a line read without `Number`. `+`
    then takes two numbers, two strings or two arrays; the 21 places with
    `"" + x` become `String(x)` or a template string.
-3. **No silent failures in the prototype layer** (decided 2026-11-28,
+2. **No silent failures in the prototype layer** (decided 2026-11-28,
    independent of whether the layer stays). Today the backends differ, and no
    differential test covers it:
 

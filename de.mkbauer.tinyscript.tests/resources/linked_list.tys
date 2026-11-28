@@ -12,7 +12,7 @@ function isempty(list) {
 }
 
 function islast(list) {
-	return (!list.next || !list.next.next);
+	return list.next == null || list.next.next == null;
 }
 
 function head(list) {

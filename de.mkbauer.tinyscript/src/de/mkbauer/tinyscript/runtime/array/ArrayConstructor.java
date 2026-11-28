@@ -139,7 +139,7 @@ public class ArrayConstructor extends BuiltinConstructor {
 		ArrayObject result = (ArrayObject) createObject();
 		for (int i = 0, n = arr.getLength(); i < n; i++) {
 			TSValue item = arr.item(i);
-			if (call(function, arr, i).asCondition())
+			if (TSValue.callbackResult("filter", call(function, arr, i)))
 				result.push(item);
 		}
 		return result;
@@ -154,14 +154,14 @@ public class ArrayConstructor extends BuiltinConstructor {
 	}
 
 	private TSValue some(TSObject self, TSValue[] args) {
-		return TSValue.of(findIndex(thisArray(self, "some"), callback(args[0], "some")) >= 0);
+		return TSValue.of(findIndex(thisArray(self, "some"), callback(args[0], "some"), "some") >= 0);
 	}
 
 	private TSValue every(TSObject self, TSValue[] args) {
 		ArrayObject arr = thisArray(self, "every");
 		Function function = callback(args[0], "every");
 		for (int i = 0, n = arr.getLength(); i < n; i++) {
-			if (!call(function, arr, i).asCondition())
+			if (!TSValue.callbackResult("every", call(function, arr, i)))
 				return TSValue.of(false);
 		}
 		return TSValue.of(true);
@@ -169,17 +169,17 @@ public class ArrayConstructor extends BuiltinConstructor {
 
 	private TSValue find(TSObject self, TSValue[] args) {
 		ArrayObject arr = thisArray(self, "find");
-		int index = findIndex(arr, callback(args[0], "find"));
+		int index = findIndex(arr, callback(args[0], "find"), "find");
 		return index >= 0 ? arr.item(index) : TSValue.UNDEFINED;
 	}
 
 	private TSValue findIndex(TSObject self, TSValue[] args) {
-		return TSValue.of(findIndex(thisArray(self, "findIndex"), callback(args[0], "findIndex")));
+		return TSValue.of(findIndex(thisArray(self, "findIndex"), callback(args[0], "findIndex"), "findIndex"));
 	}
 
-	private static int findIndex(ArrayObject arr, Function function) {
+	private static int findIndex(ArrayObject arr, Function function, String name) {
 		for (int i = 0, n = arr.getLength(); i < n; i++) {
-			if (call(function, arr, i).asCondition())
+			if (TSValue.callbackResult(name, call(function, arr, i)))
 				return i;
 		}
 		return -1;
@@ -338,17 +338,17 @@ public class ArrayConstructor extends BuiltinConstructor {
 	// Array.prototype.findLast(f) / findLastIndex(f): like find / findIndex, from the end
 	private TSValue findLast(TSObject self, TSValue[] args) {
 		ArrayObject arr = thisArray(self, "findLast");
-		int index = findLastIndex(arr, callback(args[0], "findLast"));
+		int index = findLastIndex(arr, callback(args[0], "findLast"), "findLast");
 		return index >= 0 ? arr.item(index) : TSValue.UNDEFINED;
 	}
 
 	private TSValue findLastIndex(TSObject self, TSValue[] args) {
-		return TSValue.of(findLastIndex(thisArray(self, "findLastIndex"), callback(args[0], "findLastIndex")));
+		return TSValue.of(findLastIndex(thisArray(self, "findLastIndex"), callback(args[0], "findLastIndex"), "findLastIndex"));
 	}
 
-	private static int findLastIndex(ArrayObject arr, Function function) {
+	private static int findLastIndex(ArrayObject arr, Function function, String name) {
 		for (int i = arr.getLength() - 1; i >= 0; i--) {
-			if (i < arr.getLength() && call(function, arr, i).asCondition())
+			if (i < arr.getLength() && TSValue.callbackResult(name, call(function, arr, i)))
 				return i;
 		}
 		return -1;

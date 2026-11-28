@@ -371,8 +371,8 @@ class TinyscriptGenerator   {
 
 		// Like the interpreter: - * / % and unary - need numbers; < <= > >= compare two numbers
 		// (not NaN) or two strings; a condition (if, while, ?:, !, && / ||, assert, the result of
-		// a callback of filter, find ...) is a boolean, null / undefined (false) or an object
-		// (true). The generator calls them only where the kind is not certain (see smart checks)
+		// a callback of filter, find ...) is a boolean. The generator calls them only where the
+		// kind is not certain (see smart checks)
 		function __ts_numbers(op, a, b) {
 			throw new TypeError("'" + op + "' needs two numbers, not " + __ts_type(a) + " and " + __ts_type(b));
 		}
@@ -413,21 +413,29 @@ class TinyscriptGenerator   {
 		function __ts_le(a, b) { if (!__ts_comparable(a, b)) __ts_compare("<=", a, b); return a <= b; }
 		function __ts_gt(a, b) { if (!__ts_comparable(a, b)) __ts_compare(">", a, b); return a > b; }
 		function __ts_ge(a, b) { if (!__ts_comparable(a, b)) __ts_compare(">=", a, b); return a >= b; }
-		function __ts_notACondition(x) {
-			throw new TypeError("A condition must be a boolean, not " + typeof x + ": compare it, e.g. "
-				+ (typeof x === "number" ? "x > 0" : "s != \"\""));
+		// Like the interpreter (TSValue.kindText): "null", "a number", "an array" …, for messages
+		function __ts_kind(x) {
+			return x === null ? "null" : x === undefined ? "undefined" : Array.isArray(x) ? "an array"
+				: typeof x === "object" ? "an object" : "a " + typeof x;
 		}
+		function __ts_notACondition(x) {
+			throw new TypeError("A condition must be a boolean, not " + __ts_kind(x) + ": compare it, e.g. "
+				+ (typeof x === "number" ? "x > 0" : typeof x === "string" ? "s != \"\"" : "x != null"));
+		}
+		// Like the interpreter: a condition is only true or false
 		function __ts_cond(x) {
 			if (typeof x === "boolean") {
 				return x;
 			}
-			if (x === null || x === undefined) {
-				return false;
-			}
-			if (typeof x === "object" || typeof x === "function") {
-				return true;
-			}
 			return __ts_notACondition(x);
+		}
+		// The result of a callback of filter, some, every, find …: a boolean
+		function __ts_callback(name, result) {
+			if (typeof result === "boolean") {
+				return result;
+			}
+			throw new TypeError("The callback of " + name + " must return a boolean, not " + __ts_kind(result)
+				+ (result === undefined ? " (a block body needs return)" : ""));
 		}
 		
 		// Like the interpreter: an interface is a value with the names of its methods; a class that
@@ -810,7 +818,7 @@ class TinyscriptGenerator   {
 					if (typeof f !== "function") {
 						throw new TypeError("«name»() needs a function, not " + __ts_type(f));
 					}
-					return «name».call(this, (item, index, array) => __ts_cond(f(item, index, array)));
+					return «name».call(this, (item, index, array) => __ts_callback("«name»", f(item, index, array)));
 				} }.«name»);
 			«ENDFOR»
 			__ts_replace(A, "join", { join(separator) {

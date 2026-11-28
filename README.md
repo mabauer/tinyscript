@@ -182,12 +182,14 @@ of primitive datatypes in Javascript is a mine-field on its own.
   or a string with a string; anything else is a `TypeError`. Comparisons cannot
   be chained: `a < b < c` is a syntax error (in Javascript `1 < 3 < 2` is
   `true`).
-- **Conditions are booleans:** `if`, `while`, `!`, `&&`, `||` accept a boolean,
-  `null` / `undefined` (false) or an object (true). Numbers and strings are a
-  `TypeError`, since `0`, `""` and `NaN` being false is a classic trap: write
-  `count > 0`. `&&` and `||` short-circuit and return `true` or `false`; for a
-  default value use `??` (`counts.get(key) ?? 0`), for null checks in a chain
-  `?.` (`node.next?.value`). The Javascript idiom `options || {}` (always `true`
+- **Conditions are booleans:** `if`, `while`, `!`, `&&`, `||`, `? :`, `assert`
+  and the callbacks of `filter`, `some`, `find` … accept only `true` or `false`.
+  Anything else is a `TypeError`, since `0`, `""` and `NaN` being false is a
+  classic trap, and `null` / `undefined` being false lets a forgotten value
+  through (a callback without `return`): write `count > 0`, `node != null`. `&&`
+  and `||` short-circuit and return `true` or `false`; for a default value use
+  `??` (`counts.get(key) ?? 0`), for null checks in a chain `?.`
+  (`node.next?.value`). The Javascript idiom `options || {}` (always `true`
   here) is a compile-time error that points to `??`.
 - **No silent conversions:** operators and builtins do not convert their
   operands; `1 + true`, `1 - "a"`, `Math.sqrt("4")` are `TypeError`s instead of
