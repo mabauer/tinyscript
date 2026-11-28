@@ -42,7 +42,8 @@ public class ObjectObjectTest extends TinyscriptInterpreterTestHelper {
 				+ "assert (obj.key2 == \"Markus\"); "
 				+ "let pd = Object.getOwnPropertyDescriptor(obj, \"key2\"); "
 				+ "assert (pd.value == \"Markus\"); "
-				+ "assert ((pd.writable == false) && (pd.enumerable == true) && (pd.configurable == true));"
+				// As in Javascript, the attributes left out are false
+				+ "assert ((pd.writable == false) && (pd.enumerable == false) && (pd.configurable == false));"
 				);
 	}
 	

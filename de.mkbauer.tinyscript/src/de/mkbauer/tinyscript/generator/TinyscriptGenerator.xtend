@@ -1116,6 +1116,10 @@ class TinyscriptGenerator   {
 				if (descriptor === null || (typeof descriptor !== "object" && typeof descriptor !== "function")) {
 					throw new TypeError("defineProperty() needs a descriptor object, not " + __ts_type(descriptor));
 				}
+				// Like the interpreter: no getters and setters, as in classes and object literals
+				if (Object.hasOwn(descriptor, "get") || Object.hasOwn(descriptor, "set")) {
+					throw new TypeError("Object.defineProperty has no getters and setters (as classes and object literals): write a method");
+				}
 				return defineProperty(object, key, descriptor);
 			} }.defineProperty;
 		})(Object.defineProperty);
@@ -1206,6 +1210,13 @@ class TinyscriptGenerator   {
 		// the prototypes that objects of the script inherit from become accessors whose setter
 		// gives the object a property of its own, as in the interpreter (SES does the same).
 		(function () {
+			// Like the interpreter: o.__proto__ reads the prototype, but cannot set it
+			const proto = Reflect.getOwnPropertyDescriptor(Object.prototype, "__proto__");
+			Reflect.defineProperty(Object.prototype, "__proto__", {
+				get: proto.get,
+				set() { throw new TypeError("__proto__ cannot be changed: to make an object with a prototype, use Object.create(proto)"); },
+				enumerable: false, configurable: true
+			});
 			const readOnly = key => new TypeError("Cannot set '" + __ts_JsString(key) + "': builtins are read-only");
 			for (const prototype of [Object.prototype, Function.prototype, Error.prototype, TypeError.prototype]) {
 				for (const key of Reflect.ownKeys(prototype)) {

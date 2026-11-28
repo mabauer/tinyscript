@@ -57,36 +57,13 @@ REPL (jar of 2026-11-24).
 
 **Decided, in this order** (done: frozen builtins, only constants exported,
 `TypeError`s of the `std:` modules, assignment as a statement, conditions only
-booleans):
+booleans, no silent failures in the prototype layer):
 
 1. **`+` does not convert, once there are template strings** (Language, item 1).
    `"5" + 1` is `"51"` and `"v: " + undefined` is `"v: undefined"`: the one
    silent conversion left, and the case of a line read without `Number`. `+`
    then takes two numbers, two strings or two arrays; the 21 places with
    `"" + x` become `String(x)` or a template string.
-2. **No silent failures in the prototype layer** (decided 2026-11-28,
-   independent of whether the layer stays). Today the backends differ, and no
-   differential test covers it:
-
-   | Case                                          | Interpreter                                 | node                              |
-   | --------------------------------------------- | ------------------------------------------- | --------------------------------- |
-   | `b.__proto__ = a`                             | does nothing                                | sets the prototype                |
-   | `{ __proto__: a }`                            | ignored                                     | sets the prototype                |
-   | `o.hasOwnProperty("__proto__")`               | `true`                                      | `false`                           |
-   | `Object.defineProperty(o, "x", { value: 1 })` | `x` enumerable and writable                 | `{}`, and `o.x = 2` a `TypeError` |
-   | `defineProperty` with `get: …`                | the getter is ignored, `o.x` is `undefined` | `42`                              |
-   | `o.__x = 1; Object.getOwnPropertyNames(o)`    | `[]`                                        | `["__x"]`                         |
-
-   1. Writing `__proto__` (an assignment, or in an object literal) is an error
-      that points to `Object.create`; reading stays. In the interpreter,
-      `__proto__` is no longer an own property that `setPrototype` defines, so
-      the filter of keys starting with `__` in `getOwnPropertyNames` goes too.
-   2. `get` / `set` in a descriptor is a `TypeError` (no getters or setters, as
-      in classes and literals).
-   3. `defineProperty` takes missing attributes as `false`, as Javascript does
-      (or requires all of them).
-   4. Differential tests for these cases, so that the backends do not drift
-      apart again.
 
 **Open, not decided:**
 
@@ -128,8 +105,9 @@ booleans):
   only at the first `this.x = …`), and property descriptors without accessors
   are half of Javascript's meta-object protocol, while getters are left out of
   classes and literals. `new String("a")` gives a wrapper object as in
-  Javascript, which `==` has to treat specially. What fails silently today is
-  item 5 above, independent of this decision.
+  Javascript, which `==` has to treat specially. (What failed silently was fixed
+  independent of this decision: writing `__proto__` is an error, descriptors
+  have no getters and default to `false`; `PrototypeLayerTest`.)
 - **Interfaces:** two declarations in all examples; only names are checked,
   there is no `instanceof` and no counterpart in Javascript, and the programming
   guide says to describe the methods in a comment where an interface would fit.
