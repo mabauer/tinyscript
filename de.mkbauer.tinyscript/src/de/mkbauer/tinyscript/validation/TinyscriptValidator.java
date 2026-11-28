@@ -822,14 +822,10 @@ public class TinyscriptValidator extends AbstractTinyscriptValidator {
 
 	/**
 	 * A condition (if, while, ?:, !, && / ||, assert) is a boolean, null / undefined or an object:
-	 * a number or a string is a TypeError whenever it runs (if (1), while (n - 1)), and = instead
-	 * of == (if (x = 2)) is a mistake; to assign in a condition, write extra parentheses.
+	 * a number or a string is a TypeError whenever it runs (if (1), while (n - 1)). (= instead of
+	 * == is a syntax error: an assignment is a statement.)
 	 */
 	private void checkCondition(Expression condition) {
-		if (condition instanceof BinaryExpression assignment && assignment.getOp() == BinaryOperator.ASSIGN) {
-			error("'=' assigns a value: to compare, write == (or, to assign here, put the assignment in parentheses)", condition, null);
-			return;
-		}
 		String kind = Kinds.kind(condition);
 		if (kind == Kinds.NUMBER || kind == Kinds.STRING) {
 			Expression inner = condition;

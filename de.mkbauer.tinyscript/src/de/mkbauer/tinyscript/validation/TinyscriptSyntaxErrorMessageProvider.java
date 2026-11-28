@@ -105,6 +105,8 @@ public class TinyscriptSyntaxErrorMessageProvider extends SyntaxErrorMessageProv
 		if (text.equals("=") && (before.equals("]") || before.equals("}"))
 				&& context.getCurrentContext() instanceof FunctionDefinition && isInParentheses(tokens, index))
 			return PATTERN_DEFAULT;
+		if (ASSIGNMENT_OPERATORS.contains(text))
+			return assignmentHint(tokens, index, text);
 		if (text.equals("++") || text.equals("--"))
 			return "++ and -- are statements, not expressions: write i" + text + "; on its own";
 		if (text.equals("..."))
@@ -124,6 +126,10 @@ public class TinyscriptSyntaxErrorMessageProvider extends SyntaxErrorMessageProv
 			return "Regular expressions are not supported (std:string has parse, findAll, words and integers)";
 		// The ';' is missing at the end of the previous line (the error is reported at the next token)
 		if (context.getDefaultMessage().startsWith("missing ';'") && previous != null && previous.getLine() < offending.getLine())
+			return "Missing ';' at the end of line " + previous.getLine();
+		// The same where the parser sees no way on: const y = x (new line) return y;
+		if (context.getDefaultMessage().startsWith("no viable alternative") && previous != null && previous.getLine() < offending.getLine()
+				&& endsAnExpression(context, previous))
 			return "Missing ';' at the end of line " + previous.getLine();
 		if (context.getDefaultMessage().startsWith("missing '{'"))
 			return "if, else, for and while need a block: if (…) { … }";
@@ -377,6 +383,84 @@ public class TinyscriptSyntaxErrorMessageProvider extends SyntaxErrorMessageProv
 			}
 		}
 		return null;
+	}
+
+	// As the validator says for [a, b] = [b, a]; as a statement
+	private static final String NO_PATTERN_ASSIGNMENT = "Patterns can only declare variables (const [a, b] = pair;), not assign to"
+			+ " existing ones: assign one by one, with a temporary variable to swap";
+
+	// Whether token can be the last one of an expression: a name, a literal, ) or ]
+	private static boolean endsAnExpression(IParserErrorContext context, Token token) {
+		String name = tokenName(context, token);
+		return "RULE_ID".equals(name) || "RULE_DOUBLE".equals(name) || "RULE_STRING".equals(name)
+				|| Set.of(")", "]", "true", "false", "null", "undefined", "this").contains(token.getText());
+	}
+
+	private static final Set<String> ASSIGNMENT_OPERATORS = Set.of("=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=");
+
+	/**
+	 * An assignment where an expression goes on: it is a statement of its own (x = …;), as i++;
+	 * is. The grammar allows one only in an ExpressionStatement, so the parser stops at the
+	 * operator: in a condition (if (x = 2), a typo for ==), in the body of an arrow function
+	 * without a block (x => sum += x), or elsewhere (a = b = 1, f(x = 1), return x = 1).
+	 */
+	private static String assignmentHint(TokenStream tokens, int index, String operator) {
+		Token previous = previous(tokens, index);
+		// ({ x } = point); [a, b] = [b, a] in an expression
+		if (operator.equals("=") && previous != null && (previous.getText().equals("]") || previous.getText().equals("}")))
+			return NO_PATTERN_ASSIGNMENT;
+		if (followsArrow(tokens, index))
+			return "An assignment is a statement: an arrow function that assigns needs a block, x => { … }";
+		if (operator.equals("=") && isInCondition(tokens, index))
+			return "'=' assigns a value: to compare, write ==; to assign, write the assignment as a statement of its own before it";
+		return "An assignment is a statement of its own (x = …;), not part of an expression";
+	}
+
+	// Whether a => comes before index in the same expression (not in an enclosing bracket)
+	private static boolean followsArrow(TokenStream tokens, int index) {
+		int depth = 0;
+		for (int i = index - 1; i >= 0; i--) {
+			Token token = tokens.get(i);
+			if (token.getChannel() != Token.DEFAULT_CHANNEL)
+				continue;
+			String text = token.getText();
+			if (CLOSING.contains(text))
+				depth++;
+			else if (OPENING.contains(text)) {
+				if (depth-- == 0)
+					return false;
+			}
+			else if (depth == 0 && (text.equals(",") || text.equals(";")))
+				return false;
+			else if (depth == 0 && text.equals("=>"))
+				return true;
+		}
+		return false;
+	}
+
+	// Whether index is inside the parentheses of if (…) or while (…), also nested ones
+	private static boolean isInCondition(TokenStream tokens, int index) {
+		int depth = 0;
+		for (int i = index - 1; i >= 0; i--) {
+			Token token = tokens.get(i);
+			if (token.getChannel() != Token.DEFAULT_CHANNEL)
+				continue;
+			String text = token.getText();
+			if (text.equals(")"))
+				depth++;
+			else if (text.equals("(")) {
+				if (depth > 0)
+					depth--;
+				else {
+					Token before = previous(tokens, i);
+					if (before != null && (before.getText().equals("if") || before.getText().equals("while")))
+						return true;
+				}
+			}
+			else if (depth == 0 && (text.equals(";") || text.equals("{") || text.equals("}")))
+				return false;
+		}
+		return false;
 	}
 
 	private static final Set<String> OPENING = Set.of("(", "[", "{");

@@ -577,8 +577,8 @@ Violations become error markers (red squiggles). The checks cover:
 - operators and conditions whose operands can never fit, by the syntax alone
   (`validation/Kinds`: the kind of literals and of the results of operators that
   check their operands): `"a" - 1`, `[1] + 1`, `1 < "2"`, `-"a"`, `if (1)`,
-  `while (n - 1)`, `if (x = 2)`, numbers for `Math`; warnings for `x == NaN` and
-  `typeof x == "numbr"`;
+  `while (n - 1)`, numbers for `Math` (`if (x = 2)` is a syntax error: an
+  assignment is a statement); warnings for `x == NaN` and `typeof x == "numbr"`;
 - calls and structure: a class of the script called without `new`, `new` of an
   arrow function in a `const` or of a builtin that is no constructor (the
   signatures know it), `throw` of a literal, an array literal too short for its

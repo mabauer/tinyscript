@@ -56,7 +56,7 @@ the README and the 92 example and `std:` files; the cases below were run in the
 REPL (jar of 2026-11-24).
 
 **Decided, in this order** (done: frozen builtins, only constants exported,
-`TypeError`s of the `std:` modules):
+`TypeError`s of the `std:` modules, assignment as a statement):
 
 1. **Conditions accept only booleans** (reverses the decision of 2026-11-22).
    `null` / `undefined` as false lets a forgotten value through:
@@ -76,21 +76,7 @@ REPL (jar of 2026-11-24).
    silent conversion left, and the case of a line read without `Number`. `+`
    then takes two numbers, two strings or two arrays; the 21 places with
    `"" + x` become `String(x)` or a template string.
-3. **Assignment is a statement, as `++` is** (decided 2026-11-28). `x = …;`,
-   `o.p += …;`, `a[i] = …;` only as statements: changing is always a statement,
-   an expression only gives a value. None of the 92 example and `std:` files
-   uses an assignment as a value (no chains, none in a condition, no
-   `return x = …`, no arrow body), and `for (const line : lines())` replaces
-   `while ((line = readLine()) != null)`. The special rules go: `if (x = 2)`
-   becomes a syntax error with a hint to `==` (no escape with parentheses), and
-   `c ? a : b` no longer needs `(b = 1)`. An arrow function whose body is an
-   assignment (`xs.forEach(x => sum += x)`) is an error too; the message
-   suggests `x => { sum += x; }`. In the grammar, the assignment moves from
-   `AssignmentExpression` to `ExpressionStatement`; the AST node stays, so the
-   interpreter and the generator hardly change, and tinyscript stays a subset of
-   Javascript. Check that the REPL still prints the value of `x = 5`. The two
-   tests in `LiteralChecksTest` change.
-4. **No silent failures in the prototype layer** (decided 2026-11-28,
+3. **No silent failures in the prototype layer** (decided 2026-11-28,
    independent of whether the layer stays). Today the backends differ, and no
    differential test covers it:
 

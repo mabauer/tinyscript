@@ -67,9 +67,10 @@ public class SyntaxTest extends TinyscriptTranspilerTestBase {
     @Test
     public void testConditionalOperatorWithFunctionsAndAssignments() {
         String code = "let f = false ? x => x : x => x * 2; print(f(4));\n"
-                + "let a; let b = true ? a = 1 : 2; print(a + b);";
+                + "let a = 1; let b = true ? a : 2; print(a + b);";
         assertSameOutput("8\n2\n", code);
-        // Javascript reads this as c ? a : (b = 1)
+        // An assignment is a statement, in neither branch (Javascript reads the second as c ? a : (b = 1))
+        assertRejected("let a; let b = true ? a = 1 : 2;");
         assertRejected("let a; let b; let c = true; c ? a : b = 1;");
     }
 
@@ -83,7 +84,7 @@ public class SyntaxTest extends TinyscriptTranspilerTestBase {
                 + "let s = \"a\"; s += \"b\"; s += 1; print(s);\n"
                 + "let a = [1]; a += [2, 3]; print(a.length);\n"
                 + "let o = { n: 1 }; o.n += 41; print(o.n); let b = [1, 2]; b[1] *= 10; print(b[1]);\n"
-                + "let y = 1; let z = (y += 2); print(y + z);";
+                + "let y = 1; y += 2; print(y * 2);";
         assertSameOutput("15\n12\n24\n6\n2\nab1\n3\n42\n20\n6\n", code);
     }
 

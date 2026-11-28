@@ -12,7 +12,8 @@ assert(markus.__proto__);
 
 // Create "methods"
 Person.prototype.setName = function(name) { 
-	return this.name = name; 
+	this.name = name;
+	return name;
 };
 
 Person.prototype.getName = function() { 

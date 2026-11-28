@@ -6,7 +6,8 @@ y = x * x;
 y = -y;
 
 let z1, z2;
-z1 = z2 = y;
+z2 = y;
+z1 = z2;
 
 // Locic
 

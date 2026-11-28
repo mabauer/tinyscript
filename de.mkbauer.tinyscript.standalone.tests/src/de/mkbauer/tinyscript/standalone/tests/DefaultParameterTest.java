@@ -63,7 +63,10 @@ public class DefaultParameterTest extends TinyscriptTranspilerTestBase {
 
     @Test
     public void testParenthesizedAssignmentIsNoArrowFunction() {
-        String code = "let a = 0; const b = (a = 3); print(a, b); const c = (a = 4) => a; print(c(), c(5), a);";
-        assertSameOutput("3 3\n4 5 3\n", code);
+        // (a = 4) => a is an arrow function with a default; (a = 3) alone is an error, since an
+        // assignment is a statement (AssignmentStatementTest)
+        String code = "let a = 0; const c = (a = 4) => a; print(c(), c(5), a);";
+        assertSameOutput("4 5 0\n", code);
+        assertRejected("let a = 0; const b = (a = 3);");
     }
 }

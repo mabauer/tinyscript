@@ -202,8 +202,8 @@ public class TranspilerTest extends TinyscriptTranspilerTestBase {
     public void testArbitraryExpressionsAsIndex() {
         String code = "let o = {}; let a = [10, 20]; let i;\n"
                 + "o[1 < 2] = \"lt\"; print(o[\"true\"]);\n"
-                + "print(a[i = 1]); print(i);";
-        assertSameOutput("lt\n20\n1\n", code);
+                + "print(a[i ?? 1]); print(i);";
+        assertSameOutput("lt\n20\nundefined\n", code);
     }
 
     @Test
