@@ -978,6 +978,14 @@ public class TinyscriptEngine {
      */
     private TSValue add(TSValue left, TSValue right, BinaryExpression expr) {
     	if (left.isString() || right.isString()) {
+    		// undefined or null next to a string is a forgotten value, not a text: "v: undefined"
+    		if (isMissing(left) || isMissing(right)) {
+    			Expression missing = isMissing(left) ? expr.getLeft() : expr.getRight();
+    			String value = (isMissing(left) ? left : right).asString();
+    			String text = TinyscriptModelUtil.sourceText(missing);
+    			throw new TinyscriptTypeError("'" + expr.getOp().getLiteral() + "' joins a string with " + value + " (" + text + " is " + value
+    					+ "): give a default with ??, e.g. " + text + " ?? \"\", or convert it on purpose with String(" + text + ")", expr);
+    		}
     		String result = TSObject.stringify(left) + TSObject.stringify(right);
     		recordStringCreation(result);
     		return TSValue.of(result);
@@ -995,6 +1003,10 @@ public class TinyscriptEngine {
     		return TSValue.of(l.value() + r.value());
     	throw new TinyscriptTypeError("'" + expr.getOp().getLiteral() + "' adds two numbers, two arrays, or a string and a value, but "
     			+ operand(expr.getLeft(), left) + " and " + operand(expr.getRight(), right), expr);
+    }
+
+    private static boolean isMissing(TSValue value) {
+    	return value == TSValue.UNDEFINED || value == TSValue.NULL;
     }
 
     // The largest integer whose neighbors are exact as doubles (Number.MAX_SAFE_INTEGER)

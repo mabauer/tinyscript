@@ -160,7 +160,7 @@ public class ValuesTest extends TinyscriptTranspilerTestBase {
                 + "print(x == undefined, undefined == null, undefined != 0, typeof undefined, o.missing == undefined);\n"
                 + "function f(a) { if (a == undefined) { return undefined; } return a; }\n"
                 + "print(f(), f(undefined), f(2), [undefined, null], undefined ?? \"default\", (2.5).toFixed(undefined), o.undefined);\n"
-                + "print(\"x\" + undefined, String(undefined));";
+                + "print(`x${o.missing}`, String(undefined));";
         assertSameOutput("true true true undefined true\n"
                 + "undefined undefined 2 [undefined, null] default 3 1\n"
                 + "xundefined undefined\n", code);

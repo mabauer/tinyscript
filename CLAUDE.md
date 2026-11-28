@@ -232,18 +232,19 @@ syntax. After editing, regenerate with `GenerateTinyscript.mwe2`.
 - Only `==` / `!=` (no type coercion, except `null == undefined`; `NaN != NaN`;
   there is no `===` / `!==`)
 - No silent conversions: arithmetic needs numbers, `+` adds numbers, arrays, or
-  a string and a value; builtins check their argument types and count
-  (JavaScript's optional arguments are supported, more is a `TypeError`; before
-  the run where the builtin is known: `Math.sqrt(1, 2)`, `parseInt()`,
-  `"a".repeat()`, and unknown members such as `Math.sqr` or `"a".splitt()`, from
-  the builtins of the runtime, `BuiltinSignatures`; operands and conditions that
-  can never fit by the syntax alone, such as `"a" - 1`, `1 < "2"`, `if (1)`, see
-  `validation/Kinds`). Conditions (also the results of the callbacks of
-  `filter`, `some`, `find` …) accept only booleans: `while (node != null)`, not
-  `while (node)`; `&&` / `||` give booleans, and a literal operand that can
-  never be a condition (`options || {}`) is a compile-time error; `<`, `<=`,
-  `>`, `>=` compare number with number or string with string, anything else is a
-  `TypeError`
+  a string and a value other than `undefined` / `null` (a forgotten value; give
+  a default with `??` or convert with `String(x)`); builtins check their
+  argument types and count (JavaScript's optional arguments are supported, more
+  is a `TypeError`; before the run where the builtin is known:
+  `Math.sqrt(1, 2)`, `parseInt()`, `"a".repeat()`, and unknown members such as
+  `Math.sqr` or `"a".splitt()`, from the builtins of the runtime,
+  `BuiltinSignatures`; operands and conditions that can never fit by the syntax
+  alone, such as `"a" - 1`, `1 < "2"`, `if (1)`, see `validation/Kinds`).
+  Conditions (also the results of the callbacks of `filter`, `some`, `find` …)
+  accept only booleans: `while (node != null)`, not `while (node)`; `&&` / `||`
+  give booleans, and a literal operand that can never be a condition
+  (`options || {}`) is a compile-time error; `<`, `<=`, `>`, `>=` compare number
+  with number or string with string, anything else is a `TypeError`
 - `+` concatenates two arrays; with a string on either side it concatenates
   strings; an array plus anything else is a `TypeError`
 - Template strings: `` `Hello ${name}, ${p.x}` ``; `${…}` holds a name or a path

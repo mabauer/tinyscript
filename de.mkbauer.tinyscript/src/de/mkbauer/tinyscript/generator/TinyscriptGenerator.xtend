@@ -360,6 +360,9 @@ class TinyscriptGenerator   {
 				return obj1 + obj2;
 			}
 			if (typeof obj1 === "string" || typeof obj2 === "string") {
+				if (obj1 == null || obj2 == null) {
+					__ts_missing(obj1 == null ? obj1 : obj2);
+				}
 				return __ts_str(obj1) + __ts_str(obj2);
 			}
 			if (Array.isArray(obj1) || Array.isArray(obj2)) {
@@ -369,6 +372,10 @@ class TinyscriptGenerator   {
 				return obj1.concat(obj2);
 			}
 			return __ts_cannotAdd(obj1, obj2);
+		}
+		// Like the interpreter: undefined or null next to a string is a forgotten value
+		function __ts_missing(value) {
+			throw new TypeError("'+' joins a string with " + value + ": give a default with ??, or convert it on purpose with String(x)");
 		}
 		function __ts_cannotAdd(obj1, obj2) {
 			throw new TypeError("'+' adds two numbers, two arrays, or a string and a value, not " + __ts_type(obj1) + " and " + __ts_type(obj2));
