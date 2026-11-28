@@ -55,13 +55,15 @@
           "patterns": [
             { "include": "#escapes" },
             {
-              "comment": "${…} holds a name or a path (count, point.x, this.name)",
+              "comment": "${…} holds a name or a path (count, point.x, this.name), with a format (${price:>10.2f})",
               "name": "meta.template.expression.tinyscript",
-              "match": "(\\$\\{)\\s*([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*)\\s*(\\})",
+              "match": "(\\$\\{)\\s*([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*)\\s*(?:(:)\\s*([^}`]*))?(\\})",
               "captures": {
                 "1": { "name": "punctuation.definition.template-expression.begin.tinyscript" },
                 "2": { "name": "variable.other.readwrite.tinyscript" },
-                "3": { "name": "punctuation.definition.template-expression.end.tinyscript" }
+                "3": { "name": "punctuation.separator.format.tinyscript" },
+                "4": { "name": "constant.other.format.tinyscript" },
+                "5": { "name": "punctuation.definition.template-expression.end.tinyscript" }
               }
             }
           ]

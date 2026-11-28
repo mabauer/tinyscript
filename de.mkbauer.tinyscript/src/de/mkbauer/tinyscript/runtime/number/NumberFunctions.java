@@ -65,15 +65,20 @@ public final class NumberFunctions {
 	// so (1.005).toFixed(2) is "1.00"; from 1e21 on (and NaN, Infinity) the same as String(x)
 	private static TSValue toFixed(TinyscriptEngine engine, double value, TSValue[] args) {
 		int digits = integerArgument(args, 0, 100, 0, "toFixed() needs a number of digits from 0 to 100");
-		String result;
-		if (!Double.isFinite(value) || Math.abs(value) >= 1e21)
-			result = TSNumber.format(value);
-		else {
-			String abs = new BigDecimal(Math.abs(value)).setScale(digits, RoundingMode.HALF_UP).toPlainString();
-			result = value < 0 ? "-" + abs : abs;
-		}
+		String result = fixed(value, digits);
 		engine.recordStringCreation(result);
 		return TSValue.of(result);
+	}
+
+	/**
+	 * value with digits (0 to 100) after the point, as toFixed: rounded half away from zero on the
+	 * exact binary value; from 1e21 on (and NaN, Infinity) the same as String(x).
+	 */
+	public static String fixed(double value, int digits) {
+		if (!Double.isFinite(value) || Math.abs(value) >= 1e21)
+			return TSNumber.format(value);
+		String abs = new BigDecimal(Math.abs(value)).setScale(digits, RoundingMode.HALF_UP).toPlainString();
+		return value < 0 ? "-" + abs : abs;
 	}
 
 	// x.toString([radix]): radix 2 to 36, other radixes only for integers

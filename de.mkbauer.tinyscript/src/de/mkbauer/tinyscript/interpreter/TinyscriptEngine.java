@@ -1347,12 +1347,51 @@ public class TinyscriptEngine {
     	for (de.mkbauer.tinyscript.Templates.Part part : de.mkbauer.tinyscript.Templates.parse(expr.getValue())) {
     		switch (part) {
     			case de.mkbauer.tinyscript.Templates.Text text -> result.append(text.text());
-    			case de.mkbauer.tinyscript.Templates.Path path -> result.append(TSObject.stringify(pathValue(path, expr)));
+    			case de.mkbauer.tinyscript.Templates.Path path -> result.append(formatValue(path, pathValue(path, expr), expr));
     		}
     	}
     	String text = result.toString();
     	recordStringCreation(text);
     	return TSValue.of(text);
+    }
+
+    /**
+     * The text of a value in a template: with a format (${price:>10.2f}) as Templates.Format
+     * says, otherwise as String(x).
+     */
+    private String formatValue(de.mkbauer.tinyscript.Templates.Path path, TSValue value, TemplateLiteral expr) {
+    	de.mkbauer.tinyscript.Templates.Format format = path.format();
+    	if (format == null)
+    		return TSObject.stringify(value);
+    	boolean number = value instanceof TSNumber;
+    	String text;
+    	if (format.type() == 'f') {
+    		if (!number)
+    			throw new TinyscriptTypeError("The format " + format.text() + " needs a number, but " + path + " is " + value.kindText(), expr);
+    		text = de.mkbauer.tinyscript.runtime.number.NumberFunctions.fixed(value.asDouble(), format.digits() >= 0 ? format.digits() : 6);
+    	}
+    	else if (format.type() == 'd') {
+    		if (!value.isMathematicalInteger())
+    			throw new TinyscriptTypeError("The format d needs an integer, but " + path + " is "
+    					+ (number ? TSObject.stringify(value) : value.kindText()), expr);
+    		text = TSObject.stringify(value);
+    	}
+    	else
+    		text = TSObject.stringify(value);
+    	int padding = format.width() - text.length();
+    	if (format.zero()) {
+    		if (!number)
+    			throw new TinyscriptTypeError("The format " + format.text() + " pads numbers with zeros, but " + path + " is " + value.kindText(), expr);
+    		if (padding > 0) {
+    			int sign = text.startsWith("-") ? 1 : 0;
+    			text = text.substring(0, sign) + "0".repeat(padding) + text.substring(sign);
+    		}
+    	}
+    	else if (padding > 0) {
+    		char align = format.align() != 0 ? format.align() : number ? '>' : '<';
+    		text = align == '>' ? " ".repeat(padding) + text : text + " ".repeat(padding);
+    	}
+    	return text;
     }
 
     // The value of a path in a template: a variable (or this), then its properties

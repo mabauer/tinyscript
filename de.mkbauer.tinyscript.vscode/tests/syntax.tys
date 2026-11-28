@@ -108,3 +108,8 @@ print(`Hello ${name}, ${p.x} \` done`);
 //                      ^^^ variable.other.readwrite.tinyscript
 //                           ^^ constant.character.escape.tinyscript
 //                              ^^^^ string.template.tinyscript
+
+print(`Wert: ${price:>10.2f} ${n}`);
+//             ^^^^^ variable.other.readwrite.tinyscript
+//                   ^^^^^^ constant.other.format.tinyscript
+//     ^^^^ string.template.tinyscript

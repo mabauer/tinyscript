@@ -39,17 +39,7 @@ TypeScript (`examples/aoc20xx`).
    raw strings `r"(\d+)"` against `"\\d+"`; in the sandbox, catastrophic
    backtracking must stay interruptible (a `CharSequence` whose `charAt` checks
    the `ResourceMonitor`).
-4. **Template strings: calls with literal arguments in `${…}`,** if the helper
-   variable gets in the way (`const shown = value.toFixed(2);` before
-   `` `Der Wert ist: ${shown}` ``). Measured on all examples and `std:` turned
-   into templates (2026-11-28, 310 values): names 30 %, paths 50 %, with calls
-   of literal arguments (`value.toFixed(2)`, `items.join(", ")`) 62 %, with
-   names / paths as arguments (`part1(lines)`) 80 %; the rest are operators,
-   lambdas and nested calls, better computed first. The lexer stays as it is (no
-   braces or backticks in such calls); the price is a second, small parser for
-   calls and literals in `Templates`, and calls outside the AST in the
-   interpreter and the generator (argument checks, error places, stack traces).
-5. **Possibly later:** `finally`; more error classes with `instanceof`
+4. **Possibly later:** `finally`; more error classes with `instanceof`
    (`IOError`; `TypeError` exists since the language review); patterns in
    `catch ({ message })`; checking the format of `parse` / `findAll` before the
    run where it is a literal.
@@ -64,7 +54,8 @@ REPL (jar of 2026-11-24).
 **Decided and done:** frozen builtins, only constants exported, `TypeError`s of
 the `std:` modules, assignment as a statement, conditions only booleans, no
 silent failures in the prototype layer, template strings with names and paths,
-and `undefined` / `null` next to a string in `+` as a `TypeError`.
+and `undefined` / `null` next to a string in `+` as a `TypeError`; formats in
+template strings as in Python (`${price:>10.2f}`).
 
 The language review is done; what is left of it is below ("Open, not decided"
 and "Kept for now"). On the way, a migration of all string concatenations to
@@ -287,6 +278,15 @@ functions about 0.35 µs.
   instead of `of`. Both are established in all programs and documents; the
   generator translates them, so the difference only matters when reading or
   porting code.
+- **Expressions in template strings** (2026-11-28): `${…}` holds a name or a
+  path with an optional format, not any expression (`${a + 1}`, `${f()}`) as in
+  Javascript, and not calls with literal arguments (`${value.toFixed(2)}`)
+  either. Simpler to read, and a template stays one token for a lexer without
+  state (expressions needed a lexer with state, PR #224, closed); formats
+  (`${value:.2f}`) cover what calls would mostly be for. Measured on all
+  examples turned into templates (310 values): names and paths 50 %, with calls
+  of literal arguments 62 %, with names or paths as arguments 80 %; the rest are
+  operators, lambdas and nested calls, better computed first.
 - **32-bit bitwise operators as in Javascript** (2026-11-28, language review):
   they stay on integers up to 2^53, which Advent of Code needs (2024 day 17
   shifts values around 2^48, day 22 computes `secret << 11` up to 2^35; with 32

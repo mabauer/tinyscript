@@ -142,6 +142,21 @@ print(`(${p.x}, ${p.y})`);                            // (1, 2)
   expression as in Javascript: compute a value first (`const total = a + b;`,
   then `` `sum: ${total}` ``), or join with `+`. So a template stays easy to
   read, and `${a + 1}` or `${f()}` is an error that says so.
+- A value can have a **format**, a small part of Python's: `${value:.2f}` (two
+  digits after the point, rounded as `toFixed`), `${count:5}` (a width),
+  `${name:<10}` / `${total:>8}` (left / right aligned), `${day:02}` (zeros on
+  the left), together `${price:>10.2f}`. The parts, in this order:
+  `[<|>][0][width][.digits][f|d]`; `f` without digits gives 6, `d` needs an
+  integer. Numbers are right-aligned and other values left-aligned unless `<` or
+  `>` says so. `f`, `d` and `0` need a number (otherwise a `TypeError`); an
+  unknown format is an error before the run. A table:
+
+  ```
+  for (const [name, amount] : [["tea", 3.5], ["cake", 12]]) {
+      print(`${name:<6}${amount:>7.2f}`);   // tea      3.50, cake    12.00
+  }
+  ```
+
 - The value is converted as `String(x)` and `print` do (strings inside arrays
   and objects in quotes, an object with its own `toString` by calling it), also
   `null` and `undefined`. A path reads properties as `o.x` does.
