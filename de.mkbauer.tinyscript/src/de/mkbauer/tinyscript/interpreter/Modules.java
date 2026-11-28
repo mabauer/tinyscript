@@ -100,8 +100,9 @@ public final class Modules {
 		if (!errors.isEmpty()) {
 			Issue error = errors.get(0);
 			int column = TinyscriptDiagnostics.column(error);
+			// With the module's text, so that the excerpt shows its line, not the importing file's
 			throw new TinyscriptSyntaxError(error.getMessage() + " in " + uri.toFileString() + ":" + error.getLineNumber() + ":" + column,
-					uri.toFileString(), error.getLineNumber(), column);
+					uri.toFileString(), error.getLineNumber(), column, ((XtextResource) resource).getParseResult().getRootNode().getText());
 		}
 		return (Tinyscript) resource.getContents().get(0);
 	}
