@@ -15,11 +15,7 @@ TypeScript (`examples/aoc20xx`).
 
 ## Language
 
-1. **Template strings.** `"" + x` occurs 18 times in the examples, e.g.
-   `("" + (i + 1)).padStart(4)`; the most everyday addition, and
-   Javascript-compatible. The lexer for `${…}` is real work in Xtext. With them,
-   `+` no longer converts (see the language review, item 1).
-2. **Smaller:** assignment with a pattern (`[a, b] = [b, a];`), renaming in
+1. **Smaller:** assignment with a pattern (`[a, b] = [b, a];`), renaming in
    imports (`import a as x from …`), computed keys (`{ [k]: 1 }`), `Array.from`.
    More of Javascript's builtins: node has methods and constants that tinyscript
    does not (decided 2026-11-25: they stay in node, `BuiltinMembersTest` lists
@@ -29,13 +25,13 @@ TypeScript (`examples/aoc20xx`).
    `e.stack`; a program that uses them runs only in node. Decide which ones
    tinyscript takes over; phase 3 finds the others before the run where the kind
    is known.
-3. **Library:** a priority queue in a `std:` module (days 16 of 2024 and 17 of
+2. **Library:** a priority queue in a `std:` module (days 16 of 2024 and 17 of
    2023 have a binary heap of their own); `findAll` with the positions of the
    matches; a single-character field in `parse` (`a<2006`); possibly `readAll()`
    in `std:io`, `toPrecision` / `toExponential`; `JSON.stringify` (as far as it
    fits tinyscript's values: `undefined` and functions, `Map` / `Set`, cycles,
    indentation).
-4. **Regular expressions as a library**, if ever (`parse` / `findAll` of
+3. **Regular expressions as a library**, if ever (`parse` / `findAll` of
    `std:string` cover reading input so far): `new RegExp("…")` as in Javascript,
    no `/…/` literals; immutable, only stateless operations (`test`, `match`,
    `matchAll` as an array; `split` / `replace` accept a regex), no `lastIndex`;
@@ -43,7 +39,7 @@ TypeScript (`examples/aoc20xx`).
    raw strings `r"(\d+)"` against `"\\d+"`; in the sandbox, catastrophic
    backtracking must stay interruptible (a `CharSequence` whose `charAt` checks
    the `ResourceMonitor`).
-5. **Possibly later:** `finally`; more error classes with `instanceof`
+4. **Possibly later:** `finally`; more error classes with `instanceof`
    (`IOError`; `TypeError` exists since the language review); patterns in
    `catch ({ message })`; checking the format of `parse` / `findAll` before the
    run where it is a literal.
@@ -59,11 +55,14 @@ REPL (jar of 2026-11-24).
 `TypeError`s of the `std:` modules, assignment as a statement, conditions only
 booleans, no silent failures in the prototype layer):
 
-1. **`+` does not convert, once there are template strings** (Language, item 1).
-   `"5" + 1` is `"51"` and `"v: " + undefined` is `"v: undefined"`: the one
-   silent conversion left, and the case of a line read without `Number`. `+`
-   then takes two numbers, two strings or two arrays; the 21 places with
-   `"" + x` become `String(x)` or a template string.
+1. **`+` with a string and `undefined` / `null` is a `TypeError`** (2026-11-28,
+   replaces "`+` does not convert"): `"v: " + undefined` gives `"v: undefined"`
+   today, a forgotten value that slips through, as `null` / `undefined` did in
+   conditions. Numbers, booleans and objects keep converting (`"n = " + 42`), so
+   programs need no migration; a migration of all string concatenations to
+   template strings was tried and dropped (282 chains in the examples, ~50 test
+   snippets, readability not always better). Template strings hold only names
+   and paths (decided 2026-11-28: simpler to read, and one token for the lexer).
 
 **Open, not decided:**
 

@@ -24,9 +24,10 @@ final class TinyscriptSyntax {
 	}
 
 	/**
-	 * Whether the text ends inside a bracket ((, [, {) or a block comment, so that the statement
-	 * goes on in the next line. Brackets in strings and comments do not count; a string that is
-	 * not closed at the end of its line is left to the parser.
+	 * Whether the text ends inside a bracket ((, [, {), a block comment or a template string
+	 * (which may span lines), so that the statement goes on in the next line. Brackets in
+	 * strings, templates and comments do not count; a string that is not closed at the end of its
+	 * line is left to the parser.
 	 */
 	static boolean isOpen(String text) {
 		int depth = 0;
@@ -45,6 +46,11 @@ final class TinyscriptSyntax {
 			}
 			else if (c == '"' || c == '\'') {
 				i = endOfString(text, i);
+			}
+			else if (c == '`') {
+				i = endOfTemplate(text, i);
+				if (i < 0)
+					return true;
 			}
 			else {
 				if (c == '(' || c == '[' || c == '{')
@@ -74,6 +80,24 @@ final class TinyscriptSyntax {
 				i++;
 		}
 		return Math.min(i, text.length());
+	}
+
+	/**
+	 * The index after the template string that starts at {@code start} (after its closing `), or
+	 * -1 if the text ends inside it. Its ${…} hold names and paths, never a backtick.
+	 */
+	static int endOfTemplate(String text, int start) {
+		int i = start + 1;
+		while (i < text.length()) {
+			char c = text.charAt(i);
+			if (c == '\\')
+				i += 2;
+			else if (c == '`')
+				return i + 1;
+			else
+				i++;
+		}
+		return -1;
 	}
 
 }

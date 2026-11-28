@@ -47,12 +47,30 @@
           "begin": "'",
           "end": "'|$",
           "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "name": "string.template.tinyscript",
+          "begin": "`",
+          "end": "`",
+          "patterns": [
+            { "include": "#escapes" },
+            {
+              "comment": "${…} holds a name or a path (count, point.x, this.name)",
+              "name": "meta.template.expression.tinyscript",
+              "match": "(\\$\\{)\\s*([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*)\\s*(\\})",
+              "captures": {
+                "1": { "name": "punctuation.definition.template-expression.begin.tinyscript" },
+                "2": { "name": "variable.other.readwrite.tinyscript" },
+                "3": { "name": "punctuation.definition.template-expression.end.tinyscript" }
+              }
+            }
+          ]
         }
       ]
     },
     "escapes": {
       "patterns": [
-        { "name": "constant.character.escape.tinyscript", "match": "\\\\(u[0-9A-Fa-f]{4}|[btnfr\"'\\\\])" },
+        { "name": "constant.character.escape.tinyscript", "match": "\\\\(u[0-9A-Fa-f]{4}|[btnfr\"'\\\\`$])" },
         { "name": "invalid.illegal.escape.tinyscript", "match": "\\\\." }
       ]
     },

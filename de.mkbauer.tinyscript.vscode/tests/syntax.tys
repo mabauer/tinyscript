@@ -100,3 +100,11 @@ class Square implements Shape { area() { return 1; } }
 
 throw new TypeError("no");
 //        ^^^^^^^^^ support.class.builtin.tinyscript
+
+print(`Hello ${name}, ${p.x} \` done`);
+//    ^^^^^^ string.template.tinyscript
+//           ^^ punctuation.definition.template-expression.begin.tinyscript
+//             ^^^^ variable.other.readwrite.tinyscript
+//                      ^^^ variable.other.readwrite.tinyscript
+//                           ^^ constant.character.escape.tinyscript
+//                              ^^^^ string.template.tinyscript

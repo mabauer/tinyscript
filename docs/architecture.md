@@ -108,13 +108,24 @@ From it, Xtext generates:
 | Top-level               | `Tinyscript` (imports, then `Global`), `ImportStatement`, `Statement`                                                                                                                                                                                                                                                          |
 | Statements              | `VariableStatement`, `FunctionDeclaration`, `ClassDeclaration`, `ReturnStatement`, `IfStatement`, `ForStatement`, `WhileStatement`, `BreakStatement`, `ContinueStatement`, `ThrowStatement`, `TryStatement`, `AssertStatement`, `BlockStatement`, `ExpressionStatement`                                                        |
 | Expression precedence   | `AssignmentExpression` → `ArrowFunctionOrConditional` → `ConditionalExpression` → `CoalesceExpression` → `OrExpression` → `AndExpression` → `BitOrExpression` → `BitXorExpression` → `BitAndExpression` → `EqualityExpression` → `CompareExpression` → `ShiftExpression` → `Addition` → `Multiplication` → `Unary` → `Primary` |
-| Literals / initializers | `NumberLiteral`, `StringLiteral`, `BooleanLiteral`, `NullObject`, `UndefinedLiteral`, `ObjectInitializer`, `ArrayInitializer`, `FunctionExpression`, `ArrowFunctionHead`                                                                                                                                                       |
+| Literals / initializers | `NumberLiteral`, `StringLiteral`, `TemplateLiteral`, `BooleanLiteral`, `NullObject`, `UndefinedLiteral`, `ObjectInitializer`, `ArrayInitializer`, `FunctionExpression`, `ArrowFunctionHead`                                                                                                                                    |
 | Patterns                | `ArrayPattern`, `ObjectPattern` (in declarations, `for` loops and parameters)                                                                                                                                                                                                                                                  |
 | Property/call chain     | `CallOrPropertyAccess` with `CallSuffix`, `DotPropertyAccessSuffix` and `ComputedPropertyAccessSuffix`                                                                                                                                                                                                                         |
 
 Operators are enums in the AST (`BinaryOperator`, `UnaryOperator`,
 `IncrementOperator`); `Operators` has helpers such as `baseOf` (the operator of
 a compound assignment).
+
+**Template strings.** `` `Hello ${name}, ${p.x}` `` is one token (`TEMPLATE`,
+read like a string literal up to the next unescaped backtick) and the rule
+`TemplateLiteral`. A `${…}` holds a name or a path (`a.b.c`, `this.x`), never an
+expression: with expressions, only a lexer with state could tell the `}` that
+ends `${…}` from the `}` of a block. `Templates.parse` splits the text into
+texts (escapes resolved) and paths; the value converter checks with it, the
+validator resolves the first name of each path with the scope provider (unknown
+names, `this` outside a function), the interpreter looks it up by name, and the
+generator writes it with `getName` (renamed names) and reads the properties with
+`__ts_get`; the values take the text form of `String(x)`.
 
 **Generated output location:** `de.mkbauer.tinyscript/src-gen/`
 

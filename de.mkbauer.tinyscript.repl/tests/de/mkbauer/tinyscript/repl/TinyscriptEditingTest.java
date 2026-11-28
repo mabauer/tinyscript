@@ -56,6 +56,14 @@ public class TinyscriptEditingTest {
     }
 
     @Test
+    public void testOpenTemplateStrings() {
+        // A template string can span lines: it goes on until its closing `
+        assertTrue(TinyscriptSyntax.isOpen("const s = `first line ${x}"));
+        assertFalse(TinyscriptSyntax.isOpen("print(`{ ( [ ${p.x}`);"));
+        assertFalse(TinyscriptSyntax.isOpen("print(`a \\` b`); // `"));
+    }
+
+    @Test
     public void testTheWordToComplete() {
         assertEquals("Math.ma", TinyscriptLineParser.wordBefore("print(Math.ma"));
         assertEquals("point.", TinyscriptLineParser.wordBefore("let a = point."));
@@ -67,6 +75,7 @@ public class TinyscriptEditingTest {
         assertEquals("", TinyscriptLineParser.wordBefore("\"abc\".len"));
         assertEquals("", TinyscriptLineParser.wordBefore("f().x"));
         assertEquals("y", TinyscriptLineParser.wordBefore("print(\"a\", y"));
+        assertEquals("", TinyscriptLineParser.wordBefore("print(`Math.ma"));
     }
 
     @Test
@@ -110,5 +119,10 @@ public class TinyscriptEditingTest {
         assertFalse(TinyscriptHighlighter.KEYWORD.equals(line.styleAt(28)));
         assertEquals(TinyscriptHighlighter.ATOM, line.styleAt(35));
         assertEquals(TinyscriptHighlighter.COMMAND, TinyscriptHighlighter.highlight("!load x.tys").styleAt(1));
+        // A template string, with its ${…}, is one string
+        AttributedString template = TinyscriptHighlighter.highlight("print(`for ${p.x} x`); let y;");
+        assertEquals(TinyscriptHighlighter.STRING, template.styleAt(7));
+        assertEquals(TinyscriptHighlighter.STRING, template.styleAt(14));
+        assertEquals(TinyscriptHighlighter.KEYWORD, template.styleAt(23));
     }
 }

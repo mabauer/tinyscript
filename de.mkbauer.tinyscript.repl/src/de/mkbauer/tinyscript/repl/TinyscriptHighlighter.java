@@ -59,6 +59,11 @@ final class TinyscriptHighlighter implements Highlighter {
 				end = TinyscriptSyntax.endOfString(buffer, i);
 				style = STRING;
 			}
+			else if (c == '`') {
+				end = TinyscriptSyntax.endOfTemplate(buffer, i);
+				end = end < 0 ? buffer.length() : end;
+				style = STRING;
+			}
 			else if (Character.isDigit(c)) {
 				end = i + 1;
 				while (end < buffer.length() && (Character.isLetterOrDigit(buffer.charAt(end)) || buffer.charAt(end) == '.' || buffer.charAt(end) == '_'))

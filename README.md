@@ -271,7 +271,8 @@ usable one!). Some Javascript features are simply missing, for example:
 - There is no support for _regular expressions_; to read structured text,
   `std:string` has `parse` (`parse("{:d},{:d}", line)`), `findAll`, `words` and
   `integers`.
-- There is no `switch` and no template strings, and classes have no inheritance.
+- There is no `switch`; template strings hold only names and paths
+  (`` `(${p.x}, ${p.y})` ``, not `${a + 1}`); classes have no inheritance.
 
 See [TODO.md](TODO.md) for what's planned and what was decided against.
 

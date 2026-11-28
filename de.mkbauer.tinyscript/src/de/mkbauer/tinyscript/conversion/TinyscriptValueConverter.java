@@ -35,6 +35,32 @@ public class TinyscriptValueConverter extends DefaultTerminalConverters {
 		};
 	}
 
+	// A template string: the text between the backticks, checked (escapes, ${…} with a name or
+	// a path, see Templates) and kept as written; Templates.parse splits it where it is used
+	@ValueConverter(rule = "TEMPLATE")
+	public IValueConverter<String> TEMPLATE() {
+		return new IValueConverter<String>() {
+			@Override
+			public String toValue(String string, INode node) {
+				if (string == null || string.length() < 2)
+					throw new ValueConverterException("A template string needs a closing `", node, null);
+				String body = string.substring(1, string.length() - 1);
+				try {
+					de.mkbauer.tinyscript.Templates.parse(body);
+				}
+				catch (de.mkbauer.tinyscript.Templates.TemplateException e) {
+					throw new ValueConverterException(e.getMessage(), node, null);
+				}
+				return body;
+			}
+
+			@Override
+			public String toString(String value) {
+				return "`" + value + "`";
+			}
+		};
+	}
+
 	static Double parse(String text, INode node) {
 		boolean prefixed = text.length() > 1 && text.charAt(0) == '0' && "xXbBoO".indexOf(text.charAt(1)) >= 0;
 		int radix = !prefixed ? 10 : switch (Character.toLowerCase(text.charAt(1))) {

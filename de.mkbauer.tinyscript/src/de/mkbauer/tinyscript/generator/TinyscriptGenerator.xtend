@@ -23,6 +23,11 @@ import de.mkbauer.tinyscript.ts.TryStatement
 import de.mkbauer.tinyscript.ts.ConditionalExpression
 import de.mkbauer.tinyscript.ts.WhileStatement
 import de.mkbauer.tinyscript.ts.StringLiteral
+import de.mkbauer.tinyscript.ts.TemplateLiteral
+import de.mkbauer.tinyscript.ts.TsPackage
+import de.mkbauer.tinyscript.Templates
+import org.eclipse.xtext.naming.QualifiedName
+import org.eclipse.xtext.scoping.IScopeProvider
 import de.mkbauer.tinyscript.ts.BlockStatement
 import de.mkbauer.tinyscript.ts.Block
 import de.mkbauer.tinyscript.TinyscriptModelUtil
@@ -1965,6 +1970,38 @@ class TinyscriptGenerator   {
 	
 	def dispatch generate(StringLiteral expr) {
 		quote(expr.value)
+	}
+
+	@Inject IScopeProvider scopeProvider
+
+	// `Hello ${name}, ${p.x}`: the texts and the values in the text form of String(x) (__ts_str),
+	// as in the interpreter; a concatenation in parentheses, so that it is one operand
+	def dispatch generate(TemplateLiteral expr) {
+		val parts = Templates.parse(expr.value)
+		if (parts.empty)
+			return quote("")
+		"(" + parts.map[templatePart(it, expr)].join(" + ") + ")"
+	}
+
+	// The first name of a path as the generator writes the name (getName: shadowed and reserved
+	// names are renamed), the properties read as o.name is (__ts_get checks numbers and booleans)
+	def private String templatePart(Templates.Part part, TemplateLiteral expr) {
+		switch part {
+			Templates.Text:
+				quote(part.text)
+			Templates.Path: {
+				var code = if (part.first == "this") "this" else templateName(part.first, expr)
+				for (key : part.names.subList(1, part.names.size))
+					code = "__ts_get(" + code + ", " + quote(key) + ")"
+				"__ts_str(" + code + ")"
+			}
+		}
+	}
+
+	def private String templateName(String name, TemplateLiteral expr) {
+		val element = scopeProvider.getScope(expr, TsPackage.Literals.REFERENCE__ID).getSingleElement(QualifiedName.create(name))
+		val id = element?.EObjectOrProxy
+		if (id instanceof Identifier && !id.eIsProxy) getName(id as Identifier) else name
 	}
 	
 	// A Javascript string literal for value (the parser has already resolved the escapes)
