@@ -2,7 +2,8 @@
 
 const n = 15000;
 
-const primes = [];
+// primes[i] is true for the numbers that are no multiple (0 is none)
+const primes = [false];
 
 for (const i : range(1, n + 1)) {
 	primes[i] = true;	

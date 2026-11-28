@@ -63,18 +63,41 @@ public sealed interface TSValue permits TSUndefined, TSNull, TSBoolean, TSNumber
 	}
 
 	/**
-	 * The value of a condition (if, while, !, &&, ||, assert, filter callbacks): a boolean,
-	 * null / undefined (false) or an object (true). Numbers and strings are no conditions,
-	 * because 0, "" and NaN would be false although they are valid values.
+	 * The value of a condition (if, while, !, &&, ||, assert): only a boolean. Numbers and strings
+	 * are no conditions (0, "" and NaN would be false although they are valid values), and neither
+	 * are null / undefined and objects: they let a forgotten value through (compare: x != null).
 	 */
 	default boolean asCondition() {
+		if (this instanceof TSBoolean b)
+			return b.value();
+		throw new TinyscriptTypeError("A condition must be a boolean, not " + kindText());
+	}
+
+	/**
+	 * The result of a callback of filter, some, every, find …: a boolean, as a condition. Without
+	 * return, a callback with a block body gives undefined.
+	 */
+	static boolean callbackResult(String name, TSValue result) {
+		if (result instanceof TSBoolean b)
+			return b.value();
+		throw new TinyscriptTypeError("The callback of " + name + " must return a boolean, not " + result.kindText()
+				+ (result == UNDEFINED ? " (a block body needs return)" : ""));
+	}
+
+	/**
+	 * The kind of this value for messages: "null", "undefined", "a number", "a string", "a boolean",
+	 * "an array", "a function" or "an object".
+	 */
+	default String kindText() {
 		return switch (this) {
-			case TSBoolean b -> b.value();
-			case TSUndefined u -> false;
-			case TSNull n -> false;
-			case TSObject o -> true;
-			case TSNumber n -> throw new TinyscriptTypeError("Condition must be a boolean, not number");
-			case TSString s -> throw new TinyscriptTypeError("Condition must be a boolean, not string");
+			case TSUndefined u -> "undefined";
+			case TSNull n -> "null";
+			case TSBoolean b -> "a boolean";
+			case TSNumber n -> "a number";
+			case TSString s -> "a string";
+			case TSObject o when o instanceof de.mkbauer.tinyscript.runtime.array.ArrayObject -> "an array";
+			case TSObject o when o instanceof Function -> "a function";
+			case TSObject o -> "an object";
 		};
 	}
 

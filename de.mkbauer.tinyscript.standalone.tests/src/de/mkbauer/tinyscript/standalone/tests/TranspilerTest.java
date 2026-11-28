@@ -209,7 +209,7 @@ public class TranspilerTest extends TinyscriptTranspilerTestBase {
     @Test
     public void testNestedUnaryOperators() {
         String code = "let x = 3; let b = true; let o = {};\n"
-                + "print(!!b); print(!!o); print(!!null); print(- -x); print(-(-x)); print(typeof -x); print(typeof !b);";
+                + "print(!!b); print(!!(o != null)); print(!!(x > 4)); print(- -x); print(-(-x)); print(typeof -x); print(typeof !b);";
         assertSameOutput("true\ntrue\nfalse\n3\n3\nnumber\nboolean\n", code);
     }
 

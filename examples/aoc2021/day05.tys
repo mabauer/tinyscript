@@ -104,7 +104,7 @@ function part1(lines) {
     const seamap = new Canvas(CANVAS_SIZE, CANVAS_SIZE);
     for (const s : lines) {
         const line = parseLine(s);
-        if (line && line.length == 2) {
+        if (line != null && line.length == 2) {
             seamap.drawLine(line);
         }
     }
@@ -117,7 +117,7 @@ function part2(lines) {
     const seamap = new Canvas(CANVAS_SIZE, CANVAS_SIZE);
     for (const s : lines) {
         const line = parseLine(s);
-        if (line && line.length == 2) {
+        if (line != null && line.length == 2) {
             seamap.drawLine(line, true);
         }
     }

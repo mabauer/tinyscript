@@ -8,7 +8,7 @@ function Person(name) {
 let markus = new Person("Markus");
 assert(markus.name=="Markus");
 assert(Person.prototype==markus.__proto__);
-assert(markus.__proto__);
+assert(markus.__proto__ != null);
 
 // Create "methods"
 Person.prototype.setName = function(name) { 

@@ -1252,17 +1252,16 @@ public class TinyscriptEngine {
     }
 
     /**
-     * The value of a condition (if, while, ?:, !, &&, ||, assert): a boolean, null / undefined
-     * (false) or an object (true); a number or string is a TypeError that names the expression.
+     * The value of a condition (if, while, ?:, !, &&, ||, assert): only a boolean; anything else is
+     * a TypeError that names the expression and how to compare it.
      */
     private boolean condition(Expression expr) {
     	TSValue value = execute(expr);
-    	if (value instanceof TSNumber || value instanceof TSString) {
-    		String text = TinyscriptModelUtil.sourceText(expr);
-    		String example = value instanceof TSNumber ? text + " > 0" : text + " != \"\"";
-    		throw new TinyscriptTypeError("The condition " + text + " is " + article(value) + ", not a boolean: compare it, e.g. " + example, expr);
-    	}
-    	return value.asCondition();
+    	if (value instanceof TSBoolean b)
+    		return b.value();
+    	String text = TinyscriptModelUtil.sourceText(expr);
+    	String example = value instanceof TSNumber ? text + " > 0" : value instanceof TSString ? text + " != \"\"" : text + " != null";
+    	throw new TinyscriptTypeError("The condition " + text + " is " + value.kindText() + ", not a boolean: compare it, e.g. " + example, expr);
     }
 
     // Arrays store numeric keys as items

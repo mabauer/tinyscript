@@ -82,7 +82,7 @@ public class LiteralChecksTest extends TinyscriptTranspilerTestBase {
         String code = "let x = 3;\nconst s = \"a\";\nconst a = [1];\nlet n = null;\n"
                 + "print(x - 1, s + 1, 1 + s, a + [2], \"\" + a, x < 4, \"a\" < \"b\", -x, -(-2), typeof x == \"number\");\n"
                 + "const y = x * 2;\nif (y > 5) { print(y); }\n"
-                + "while (n) { }\nif (a) { print(\"array\"); }\nprint(x > 0 && s != \"\", !n, n ?? 1);";
+                + "while (n != null) { }\nif (a != null) { print(\"array\"); }\nprint(x > 0 && s != \"\", n == null, n ?? 1);";
         assertEquals(List.of(), reportedErrors(code));
         assertEquals(List.of(), reportedWarnings(code));
         assertSameOutput("2 a1 1a [1, 2] [1] true true -3 2 true\n6\narray\ntrue true 1\n", code);

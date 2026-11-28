@@ -100,13 +100,18 @@ public class StrictnessTest extends TinyscriptTranspilerTestBase {
     // =========================================================================
 
     @Test
-    public void testConditionsAcceptBooleansNullAndObjects() {
+    public void testConditionsAcceptOnlyBooleans() {
+        // Since the language review of 2026-11-28 (BooleanConditionsTest): null / undefined and
+        // objects are no conditions either; compare them with null
         String code = "function t(x) { if (x) { return \"t\"; } else { return \"f\"; } }\n"
-                + "let u; let node = { next: null };\n"
-                + "print(t(true) + t(false) + t(null) + t(u) + t({}) + t([]) + t(t));\n"
-                + "let n = 0; while (node) { n = n + 1; node = node.next; } print(n);\n"
-                + "const o = {}; print(!null); print(!o); print(null || true); print(o && false);";
-        assertSameOutput("tfffttt\n1\ntrue\nfalse\ntrue\nfalse\n", code);
+                + "let node = { next: null };\n"
+                + "print(t(true) + t(false));\n"
+                + "let n = 0; while (node != null) { n = n + 1; node = node.next; } print(n);";
+        assertSameOutput("tf\n1\n", code);
+        assertSameFailure(TinyscriptTypeError.class, "function t(x) { if (x) { return 1; } return 0; }\nprint(t(null));");
+        assertSameFailure(TinyscriptTypeError.class, "function t(x) { if (x) { return 1; } return 0; }\nprint(t({}));");
+        assertSameFailure(TinyscriptTypeError.class, "let node = { next: null };\nwhile (node) { node = node.next; }");
+        assertSameFailure(TinyscriptTypeError.class, "const o = {};\nprint(o && false);");
     }
 
     @Test

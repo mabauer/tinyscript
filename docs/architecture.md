@@ -661,8 +661,8 @@ Operators and conditions are checked by helpers as in the interpreter:
 `__ts_lt`, `__ts_le`, `__ts_gt`, `__ts_ge` two numbers (not `NaN`) or two
 strings, `__ts_inc` / `__ts_dec` (for `i++;`) a number, and `__ts_cond` makes a
 condition of `if`, `while`, `?:`, `!`, `&&` / `||` (which give booleans),
-`assert` and the result of a callback of `filter`, `find`, `some` … (a boolean,
-`null` / `undefined` or an object; a number or string is a `TypeError`). The
+`assert` (only a boolean; anything else is a `TypeError`), and `__ts_callback`
+checks the result of a callback of `filter`, `find`, `some` … the same way. The
 generator leaves a check out where the operator already guarantees the kind, by
 the syntax alone (`isBoolean`, `isNumber`): a comparison, `==`, `!`, `&&` / `||`
 is a boolean; `-`, `*`, `/`, `%`, unary `-` and number literals are numbers.

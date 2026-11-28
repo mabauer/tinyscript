@@ -36,7 +36,7 @@ class Point3 {
     }
 
     equals(other) {
-        return (other && this.x == other.x && this.y == other.y && this.z == other.z);
+        return other != null && this.x == other.x && this.y == other.y && this.z == other.z;
     }
 
     // TypeScript: get hashCode(), which returns 31 * (31 * (31 * 7 + x) + y) + z, a number
@@ -90,7 +90,7 @@ function allRelativeCoordinates(beacons) {
     const todo = [...beacons];
     while (todo.length > 0) {
         const p1 = todo.pop();
-        if (p1) {
+        if (p1 != null) {
             for (const p2 : todo) {
                 result.push(vectorMinus(p1, p2));
                 result.push(vectorMinus(p2, p1));
@@ -164,16 +164,16 @@ function computeScanners(beacons) {
     while (scanners.includes(null)) {
         for (const s1 : range(N)) {
             const scanner1 = scanners[s1];
-            if (!scanner1) {
+            if (scanner1 == null) {
                 continue;
             }
             for (const s2 : range(N)) {
-                if (s1 == s2 || scanners[s2]) {
+                if (s1 == s2 || scanners[s2] != null) {
                     continue;
                 }
                 // s1 known, s2 unknown
                 const result = compareScanners(convertToAbsolute(beacons[s1], scanner1), beacons[s2]);
-                if (result) {
+                if (result != null) {
                     scanners[s2] = {
                         position: result.position,
                         orientation: result.orientation
@@ -195,7 +195,7 @@ function part1(beacons, scanners) {
     const uniques = [];
     for (const s : range(beacons.length)) {
         const scanner = scanners[s];
-        if (scanner) {
+        if (scanner != null) {
             const bs = convertToAbsolute(beacons[s], scanner);
             for (const b : bs) {
                 if (!listIncludes(uniques, b)) {
@@ -214,7 +214,7 @@ function part2(scanners) {
     const distances = [];
     for (const s1 : scanners) {
         for (const s2 : scanners) {
-            if (s1 && s2 && s1 != s2) {
+            if (s1 != null && s2 != null && s1 != s2) {
                 distances.push(manhattanDistance(s1.position, s2.position));
             }
         }
