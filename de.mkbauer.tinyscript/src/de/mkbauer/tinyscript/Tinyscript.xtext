@@ -83,7 +83,7 @@ ClassMethod:
 	name=PropertyName function=MethodDefinition
 ;
 
-// i++; and i--; are only statements, not expressions
+// i++; and i--; and assignments (x = …; o.p += …;) are only statements, not expressions
 ExpressionStatement:
 	expr=AssignmentExpression (increment=Increment)? ';'
 ;
@@ -93,17 +93,19 @@ Increment:
 	op=IncrementOperator
 ;
 
+// Only in an ExpressionStatement: an assignment is a statement, not a value (no a = b = 1, no
+// if (x = 2), no x => sum += x). Everywhere else an expression is an ArrowFunctionOrConditional.
 AssignmentExpression returns Expression:
-	ArrowFunctionOrConditional ({BinaryExpression.left=current} op=AssignmentOperator right=AssignmentExpression)?	
+	ArrowFunctionOrConditional ({BinaryExpression.left=current} op=AssignmentOperator right=ArrowFunctionOrConditional)?	
 ;
 
-// cond ? a : b; unlike Javascript, b cannot be an assignment (c ? a : b = 1 is (c ? a : b) = 1, an error)
+// cond ? a : b
 ConditionalExpression returns Expression:
-	CoalesceExpression ({ConditionalExpression.cond=current} '?' then=AssignmentExpression ':' else=ArrowFunctionOrConditional)?
+	CoalesceExpression ({ConditionalExpression.cond=current} '?' then=ArrowFunctionOrConditional ':' else=ArrowFunctionOrConditional)?
 ;
 
 // Where an arrow function can stand, it is tried first (=>, a syntactic predicate): only the =>
-// tells (a = 1) => a (a parameter with a default) from the assignment in parentheses (a = 1).
+// tells (a = 1) => a (a parameter with a default) from (a = 1), which is an error.
 // The predicate covers only the parameters and the =>, so that a mistake in the body is
 // reported where it is (not as an unexpected =>).
 ArrowFunctionOrConditional returns Expression:
@@ -188,11 +190,11 @@ Primary returns Expression:
 ;
 
 GroupingExpression:
-	'(' expr=AssignmentExpression ')'
+	'(' expr=ArrowFunctionOrConditional ')'
 ;
 
 NewExpression:
-	'new' (expr=Atomic | => '(' expr=AssignmentExpression ')' )
+	'new' (expr=Atomic | => '(' expr=ArrowFunctionOrConditional ')' )
 ;
 
 Atomic:
@@ -214,15 +216,15 @@ FunctionExpression returns FunctionDefinition:
 
 ReturnStatement:
 	{ReturnStatement}
-	'return' (expr=AssignmentExpression)? ';'
+	'return' (expr=ArrowFunctionOrConditional)? ';'
 ;
 
 AssertStatement:
-	'assert' cond=AssignmentExpression ';'
+	'assert' cond=ArrowFunctionOrConditional ';'
 ;
 
 IfStatement:
-	'if' '(' cond=AssignmentExpression ')' then=Block
+	'if' '(' cond=ArrowFunctionOrConditional ')' then=Block
 	(else=ElseStatement)?
 	;
 	
@@ -239,7 +241,7 @@ IterableForExpression:
 ;
 
 WhileStatement:
-	'while' '(' cond=AssignmentExpression ')' do=Block
+	'while' '(' cond=ArrowFunctionOrConditional ')' do=Block
 ;
 
 BreakStatement:
@@ -254,7 +256,7 @@ ContinueStatement:
 
 // throw new Error("..."): only Error objects can be thrown
 ThrowStatement:
-	'throw' expr=AssignmentExpression ';'
+	'throw' expr=ArrowFunctionOrConditional ';'
 ;
 
 // try { ... } catch (e) { ... }, or catch { ... } without the error; no finally. It catches only
@@ -273,8 +275,8 @@ VariableStatement:
 ;
 
 VariableDeclaration returns Expression:
-	Identifier ({BinaryExpression.left=current} op=PlainAssignmentOperator right=AssignmentExpression)? |
-	Pattern {BinaryExpression.left=current} op=PlainAssignmentOperator right=AssignmentExpression
+	Identifier ({BinaryExpression.left=current} op=PlainAssignmentOperator right=ArrowFunctionOrConditional)? |
+	Pattern {BinaryExpression.left=current} op=PlainAssignmentOperator right=ArrowFunctionOrConditional
 ;
 
 // A parameter: a name, or a pattern like function f([x, y]) or ({ row, col }) => row + col.
@@ -284,7 +286,7 @@ Parameter returns Expression:
 ;
 
 ParameterName returns Identifier:
-	name=ID ('=' defaultValue=AssignmentExpression)?
+	name=ID ('=' defaultValue=ArrowFunctionOrConditional)?
 ;
 
 // Destructuring, only flat: var [a, b] = pair; var { row, col } = position;
@@ -323,11 +325,11 @@ CallSuffix:
 // An argument of a call or an element of an array literal: a value, or ...items, the items of an
 // array, a string, a Map, a Set or a range one by one: Math.max(...values), [...a, x]
 Argument returns Expression:
-	SpreadElement | AssignmentExpression
+	SpreadElement | ArrowFunctionOrConditional
 ;
 
 SpreadElement:
-	'...' expr=AssignmentExpression
+	'...' expr=ArrowFunctionOrConditional
 ;
 
 PropertyAccessSuffix:
@@ -336,7 +338,7 @@ PropertyAccessSuffix:
 
 // a?.[key] and a?.key: undefined (for the whole chain) if a is null or undefined
 ComputedPropertyAccessSuffix:
-	(optional?='?.')? '[' key=AssignmentExpression ']'
+	(optional?='?.')? '[' key=ArrowFunctionOrConditional ']'
 ;
 	
 DotPropertyAccessSuffix:
@@ -352,7 +354,7 @@ ObjectInitializer:
 // key: value, the method shorthand { greet() { ... } } for { greet: function() { ... } },
 // or the shorthand { row, col } for { row: row, col: col }
 PropertyAssignment:
-	key=PropertyName (':' value=AssignmentExpression | value=MethodDefinition) | shorthand=Reference
+	key=PropertyName (':' value=ArrowFunctionOrConditional | value=MethodDefinition) | shorthand=Reference
 ;
 
 // The parameters and body of a method in an object literal: greet(name) { ... }

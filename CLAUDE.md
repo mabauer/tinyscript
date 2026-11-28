@@ -237,12 +237,12 @@ syntax. After editing, regenerate with `GenerateTinyscript.mwe2`.
   the run where the builtin is known: `Math.sqrt(1, 2)`, `parseInt()`,
   `"a".repeat()`, and unknown members such as `Math.sqr` or `"a".splitt()`, from
   the builtins of the runtime, `BuiltinSignatures`; operands and conditions that
-  can never fit by the syntax alone, such as `"a" - 1`, `1 < "2"`, `if (1)`,
-  `if (x = 2)`, see `validation/Kinds`). Conditions accept booleans, `null` /
-  `undefined` (false) and objects (true), not numbers or strings; `&&` / `||`
-  give booleans, and a literal operand that can never be a condition
-  (`options || {}`) is a compile-time error; `<`, `<=`, `>`, `>=` compare number
-  with number or string with string, anything else is a `TypeError`
+  can never fit by the syntax alone, such as `"a" - 1`, `1 < "2"`, `if (1)`, see
+  `validation/Kinds`). Conditions accept booleans, `null` / `undefined` (false)
+  and objects (true), not numbers or strings; `&&` / `||` give booleans, and a
+  literal operand that can never be a condition (`options || {}`) is a
+  compile-time error; `<`, `<=`, `>`, `>=` compare number with number or string
+  with string, anything else is a `TypeError`
 - `+` concatenates two arrays; with a string on either side it concatenates
   strings; an array plus anything else is a `TypeError`
 - One text form: `x.toString()`, `String(x)`, `"" + x` and `print` agree
@@ -252,8 +252,11 @@ syntax. After editing, regenerate with `GenerateTinyscript.mwe2`.
 - A comma after the last element only in array and object literals (`[1, 2,]`),
   not in calls, parameter lists or patterns; arrays have no empty elements
   (`[1, , 2]` is a syntax error)
-- `++` / `--` only as statements (`i++;`); compound assignments `+=` … `%=` and
-  `cond ? a : b` as in JavaScript
+- `++` / `--` and assignments only as statements (`i++;`, `x = …;`,
+  `o.p += …;`): no `a = b = 1`, no `if (x = 2)`, no `x => sum += x` (needs a
+  block); in the grammar only `ExpressionStatement` has `AssignmentExpression`,
+  every other place an `ArrowFunctionOrConditional`; compound assignments `+=` …
+  `>>=` and `cond ? a : b` as in JavaScript
 - Arrow functions use `=>` syntax
 - Too many arguments are a compile-time error where the callee is known (a
   function declaration, a `const` with a function, `new` of a class of the same

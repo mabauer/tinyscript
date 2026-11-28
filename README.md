@@ -169,8 +169,11 @@ of primitive datatypes in Javascript is a mine-field on its own.
   `for (const i : range(a.length).reverse())` goes backwards over the indexes
   (ranges as in Python). There is no counting `for (let i = 0; i < n; i++)`. For
   anything else there is `while (cond) { … }`. `break` leaves the innermost
-  loop, `continue` goes on with its next iteration. `i++;` and `i--;` are
-  statements, not expressions (no `x = i++`, no `++i`).
+  loop, `continue` goes on with its next iteration.
+- **Changes are statements:** `i++;`, `i--;` and assignments (`x = …;`,
+  `o.p += …;`) are statements, not expressions: no `x = i++`, no `++i`, no
+  `a = b = 1`, no `if (x = 2)`, and an arrow function that assigns needs a block
+  (`x => { sum += x; }`). An expression only gives a value.
 - **Equality without coercion:** there are only `==` and `!=`, and they never
   convert types (`1 == "1"` is `false`). The one deliberate exception:
   `null == undefined` is `true`, so `o.x == null` checks for a missing property.

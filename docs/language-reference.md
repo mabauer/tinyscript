@@ -421,10 +421,24 @@ x += 2;      // x = x + 2, also -=, *=, /=, %=
 a[i()] += 1; // a and i() are evaluated only once
 ```
 
-Assignment is an expression — it returns the assigned value — so it can appear
-on the right side of another assignment. Only variables and properties can be
-assigned to. `+=` follows the rules of `+` (numbers, strings, arrays), the
-others need numbers.
+An assignment is a statement of its own, as `i++;` is: changing a variable or a
+property is always a statement, an expression only gives a value. Unlike
+Javascript, an assignment cannot stand inside an expression: `a = b = 1;`,
+`if (x = 2)` (a typo for `==`, or an assignment in a condition), `f(x = 1)`,
+`return x = 1;`, `c ? a : (b = 1)` and an arrow function without a block that
+assigns (`xs.forEach(x => sum += x)`, write `x => { sum += x; }`) are syntax
+errors. Assign first, then use the variable:
+
+```
+let line = readLine();
+while (line != null) {
+    print(line);
+    line = readLine();
+}
+```
+
+Only variables and properties can be assigned to. `+=` follows the rules of `+`
+(numbers, strings, arrays), the others need numbers.
 
 ### Increment and decrement
 
@@ -444,8 +458,8 @@ const sign = x > 0 ? 1 : x < 0 ? -1 : 0;
 ```
 
 `cond ? a : b` evaluates `a` if `cond` is true, otherwise `b`; the condition
-follows the rules for conditions. Unlike Javascript, `b` cannot be an
-assignment: write `c ? a : (b = 1)`.
+follows the rules for conditions. Neither `a` nor `b` can be an assignment (an
+assignment is a statement): write `if (c) { … } else { b = 1; }`.
 
 ### Operator precedence (high to low)
 
@@ -754,7 +768,9 @@ const greet = name => {
 
 As in Javascript, a `{` after `=>` always starts a block body; to return an
 object, put it in parentheses: `x => ({ value: x })`. The body can be another
-arrow function: `const add = x => y => x + y;`.
+arrow function: `const add = x => y => x + y;`. An arrow function that assigns
+needs a block, since an assignment is a statement: `x => { sum += x; }`, not
+`x => sum += x`.
 
 Parentheses around parameters are optional for a single parameter, required for
 zero or multiple:
@@ -1673,7 +1689,8 @@ reported as a `TinyscriptSyntaxError`:
 
 - **Syntax:** a missing `;` or brace, and what tinyscript leaves out of
   Javascript, with a hint what to write instead (`var`, `switch`, `finally`,
-  template literals, the counting `for` loop, `extends`).
+  template literals, the counting `for` loop, `extends`, an assignment inside an
+  expression such as `if (x = 2)` or `a = b = 1`).
 - **Names:** an unknown name, a variable used above its declaration in the same
   block, a name declared twice in a scope ("Duplicate identifier"), assigning to
   a constant, a function declaration, a class, a builtin (`Math = …`) or an
@@ -1683,10 +1700,8 @@ reported as a `TinyscriptSyntaxError`:
 - **Operands and conditions that can never fit**, where a literal or the result
   of an operator shows the kind: `"a" - 1`, `[1] + 1`, `1 < "2"`, `-"a"`,
   `x -= "a"`, `Math.sqrt("4")`; a condition that is a number or a string
-  (`if (1)`, `while (n - 1)`, `!0`, see [Conditions](#conditions)) or an
-  assignment (`if (x = 2)`; to assign there, put it in parentheses:
-  `if ((x = next()) != null)`); a literal operand of `&&` / `||` that can never
-  be a condition (`options || {}`).
+  (`if (1)`, `while (n - 1)`, `!0`, see [Conditions](#conditions)); a literal
+  operand of `&&` / `||` that can never be a condition (`options || {}`).
 - **Builtins**, where it is clear which one is meant: a member of `Math`,
   `JSON`, `Number` … that does not exist (`Math.sqr(2)`, `Math.PIE`, with a
   suggestion: `did you mean 'sqrt'?`), a method of a string, number or array
@@ -1805,6 +1820,7 @@ in tinyscript (see [Errors](#12-errors)).
 | **`==` vs `===`**            | Different (type coercion vs. strict)                     | Only `==` / `!=`, which never coerce types (there is no `===` / `!==`)     |
 | **Relational operators**     | Coerce operands (`1 < "2"`)                              | Only number with number or string with string; otherwise a `TypeError`     |
 | **`++` / `--`**              | Expressions, prefix and postfix                          | Only the statements `i++;` / `i--;`                                        |
+| **Assignments**              | Expressions (`a = b = 1`, `if ((x = f()) != null)`)      | Only statements: `x = …;`, `o.p += …;`                                     |
 | **`toString()`**             | `"[object Object]"` for objects, `"1,2"` for arrays      | The same text as `print`: `{x: 1}`, `[1, 2]`, `[Function: f]`              |
 | **Builtins**                 | Can be replaced and extended (`Array.prototype.x = …`)   | Read-only: a compile-time error, or a `TypeError` at run time              |
 

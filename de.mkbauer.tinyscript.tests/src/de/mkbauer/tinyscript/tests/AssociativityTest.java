@@ -103,8 +103,8 @@ public class AssociativityTest {
 	
 	@Test
 	public void testAssignment() {
-		// Assignments should be right-associative
-		assertStringRepr("let x,y,z; x=y=z", "(x=(y=z))");
+		// An assignment binds loosest; it is a statement, so it cannot be chained (x=y=z)
+		assertStringRepr("let x,y,z; x=y+z", "(x=(y+z))");
 	}
 
 }

@@ -58,8 +58,7 @@ public class LiteralChecksTest extends TinyscriptTranspilerTestBase {
         assertEquals("The condition 1 is a number, not a boolean: compare it, e.g. 1 > 0", onlyError("print(1 ? 2 : 3);"));
         assertEquals("The condition typeof x is a string, not a boolean: compare it, e.g. typeof x != \"\"",
                 onlyError("let x;\nprint(x != null && typeof x);"));
-        assertEquals("'=' assigns a value: to compare, write == (or, to assign here, put the assignment in parentheses)",
-                onlyError("let x = 1;\nif (x = 2) { print(x); }"));
+        // if (x = 2): an assignment is a statement (AssignmentStatementTest)
     }
 
     @Test
@@ -79,11 +78,10 @@ public class LiteralChecksTest extends TinyscriptTranspilerTestBase {
 
     @Test
     public void testWhatStaysAllowed() {
-        // Unknown operands (variables, properties, calls), assignments in parentheses, and
-        // everything that fits
+        // Unknown operands (variables, properties, calls) and everything that fits
         String code = "let x = 3;\nconst s = \"a\";\nconst a = [1];\nlet n = null;\n"
                 + "print(x - 1, s + 1, 1 + s, a + [2], \"\" + a, x < 4, \"a\" < \"b\", -x, -(-2), typeof x == \"number\");\n"
-                + "let y;\nif ((y = x * 2) > 5) { print(y); }\n"
+                + "const y = x * 2;\nif (y > 5) { print(y); }\n"
                 + "while (n) { }\nif (a) { print(\"array\"); }\nprint(x > 0 && s != \"\", !n, n ?? 1);";
         assertEquals(List.of(), reportedErrors(code));
         assertEquals(List.of(), reportedWarnings(code));
