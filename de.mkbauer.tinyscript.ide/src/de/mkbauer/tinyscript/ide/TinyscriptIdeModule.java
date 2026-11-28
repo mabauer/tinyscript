@@ -8,4 +8,19 @@ package de.mkbauer.tinyscript.ide;
  * Use this class to register ide components.
  */
 public class TinyscriptIdeModule extends AbstractTinyscriptIdeModule {
+
+	// The lexer with the tokens of template strings, for content assist
+	@Override
+	public void configureContentAssistLexer(com.google.inject.Binder binder) {
+		binder.bind(org.eclipse.xtext.ide.editor.contentassist.antlr.internal.Lexer.class)
+			.annotatedWith(com.google.inject.name.Names.named(org.eclipse.xtext.ide.LexerIdeBindings.CONTENT_ASSIST))
+			.to(de.mkbauer.tinyscript.ide.contentassist.antlr.TemplateLexer.class);
+	}
+
+	// Xtext assumes indentation tokens because of the synthetic terminals of template strings;
+	// tinyscript has none
+	@Override
+	public Class<? extends org.eclipse.xtext.ide.editor.contentassist.CompletionPrefixProvider> bindCompletionPrefixProvider() {
+		return org.eclipse.xtext.ide.editor.contentassist.CompletionPrefixProvider.class;
+	}
 }

@@ -24,9 +24,10 @@ final class TinyscriptSyntax {
 	}
 
 	/**
-	 * Whether the text ends inside a bracket ((, [, {) or a block comment, so that the statement
-	 * goes on in the next line. Brackets in strings and comments do not count; a string that is
-	 * not closed at the end of its line is left to the parser.
+	 * Whether the text ends inside a bracket ((, [, {), a block comment or a template string
+	 * (which may span lines), so that the statement goes on in the next line. Brackets in strings,
+	 * templates and comments do not count; a string that is not closed at the end of its line is
+	 * left to the parser.
 	 */
 	static boolean isOpen(String text) {
 		int depth = 0;
@@ -45,6 +46,11 @@ final class TinyscriptSyntax {
 			}
 			else if (c == '"' || c == '\'') {
 				i = endOfString(text, i);
+			}
+			else if (c == '`') {
+				i = endOfTemplate(text, i);
+				if (i < 0)
+					return true;
 			}
 			else {
 				if (c == '(' || c == '[' || c == '{')
@@ -74,6 +80,58 @@ final class TinyscriptSyntax {
 				i++;
 		}
 		return Math.min(i, text.length());
+	}
+
+	// endOfTemplate: the text ends in the text of a template string, or in one of its ${…}
+	static final int OPEN_TEXT = -1, OPEN_VALUE = -2;
+
+	/**
+	 * The index after the template string that starts at {@code start} (after its closing `),
+	 * or OPEN_TEXT / OPEN_VALUE if the text ends inside it. A ${…} may contain braces, strings
+	 * and other templates.
+	 */
+	static int endOfTemplate(String text, int start) {
+		int i = start + 1;
+		while (i < text.length()) {
+			char c = text.charAt(i);
+			if (c == '\\')
+				i += 2;
+			else if (c == '`')
+				return i + 1;
+			else if (c == '$' && i + 1 < text.length() && text.charAt(i + 1) == '{') {
+				i = endOfValue(text, i + 2);
+				if (i < 0)
+					return i;
+			}
+			else
+				i++;
+		}
+		return OPEN_TEXT;
+	}
+
+	// The index after the } that ends the ${…} whose value starts at i, or OPEN_TEXT / OPEN_VALUE
+	private static int endOfValue(String text, int i) {
+		int depth = 0;
+		while (i < text.length()) {
+			char c = text.charAt(i);
+			if (c == '"' || c == '\'')
+				i = endOfString(text, i);
+			else if (c == '`') {
+				i = endOfTemplate(text, i);
+				if (i < 0)
+					return i;
+			}
+			else if (c == '}' && depth == 0)
+				return i + 1;
+			else {
+				if (c == '{')
+					depth++;
+				else if (c == '}')
+					depth--;
+				i++;
+			}
+		}
+		return OPEN_VALUE;
 	}
 
 }

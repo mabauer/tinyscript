@@ -13,4 +13,32 @@ public class TinyscriptUiModule extends AbstractTinyscriptUiModule {
 	public TinyscriptUiModule(AbstractUIPlugin plugin) {
 		super(plugin);
 	}
+
+	// The lexers with the tokens of template strings (see de.mkbauer.tinyscript.parser.TemplateTokens):
+	// for content assist and for highlighting
+	@Override
+	public void configureContentAssistLexer(com.google.inject.Binder binder) {
+		binder.bind(org.eclipse.xtext.ide.editor.contentassist.antlr.internal.Lexer.class)
+			.annotatedWith(com.google.inject.name.Names.named(org.eclipse.xtext.ide.LexerIdeBindings.CONTENT_ASSIST))
+			.to(de.mkbauer.tinyscript.ide.contentassist.antlr.TemplateLexer.class);
+	}
+
+	@Override
+	public void configureContentAssistLexerProvider(com.google.inject.Binder binder) {
+		binder.bind(de.mkbauer.tinyscript.ide.contentassist.antlr.lexer.InternalTinyscriptLexer.class)
+			.toProvider(org.eclipse.xtext.parser.antlr.LexerProvider.create(de.mkbauer.tinyscript.ide.contentassist.antlr.TemplateLexer.class));
+	}
+
+	@Override
+	public void configureHighlightingLexer(com.google.inject.Binder binder) {
+		binder.bind(org.eclipse.xtext.parser.antlr.Lexer.class)
+			.annotatedWith(com.google.inject.name.Names.named(org.eclipse.xtext.ide.LexerIdeBindings.HIGHLIGHTING))
+			.to(de.mkbauer.tinyscript.parser.TemplateLexer.class);
+	}
+
+	// No indentation tokens (see TinyscriptIdeModule)
+	@Override
+	public Class<? extends org.eclipse.xtext.ide.editor.contentassist.CompletionPrefixProvider> bindCompletionPrefixProvider() {
+		return org.eclipse.xtext.ide.editor.contentassist.CompletionPrefixProvider.class;
+	}
 }

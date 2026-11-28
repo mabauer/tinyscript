@@ -133,8 +133,10 @@ public class ErrorMessagesTest extends TinyscriptTranspilerTestBase {
 
     @Test
     public void testTemplateString() {
-        assertEquals("Template strings (`…`) are not supported: build strings with +, e.g. \"Hello \" + name",
-                firstError("const name = \"x\";\nprint(`Hello ${name}`);"));
+        // Template strings are supported (TemplateStringTest), tagged templates are not
+        assertEquals("Tagged templates (f`…`) are not supported: call the function with a template string, f(`…`)",
+                firstError("function f(s) { return s; }\nprint(f`x`);"));
+        assertEquals("A template string needs a closing `", firstError("const name = \"x\";\nprint(`Hello ${name});"));
     }
 
     @Test

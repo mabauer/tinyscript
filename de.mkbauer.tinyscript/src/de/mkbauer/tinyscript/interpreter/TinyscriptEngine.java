@@ -71,6 +71,7 @@ import de.mkbauer.tinyscript.ts.Reference;
 import de.mkbauer.tinyscript.ts.ReturnStatement;
 import de.mkbauer.tinyscript.ts.Statement;
 import de.mkbauer.tinyscript.ts.StringLiteral;
+import de.mkbauer.tinyscript.ts.TemplateLiteral;
 import de.mkbauer.tinyscript.ts.Tinyscript;
 import de.mkbauer.tinyscript.ts.TsFactory;
 import de.mkbauer.tinyscript.ts.TsPackage;
@@ -440,6 +441,8 @@ public class TinyscriptEngine {
 			return caseGroupingExpression((GroupingExpression) object);
 		case TsPackage.NUMBER_LITERAL:
     		return caseNumberLiteral((NumberLiteral) object);
+		case TsPackage.TEMPLATE_LITERAL:
+			return caseTemplateLiteral((TemplateLiteral) object);
 		case TsPackage.STRING_LITERAL:
     		return caseStringLiteral((StringLiteral) object);
 		case TsPackage.BOOLEAN_LITERAL:
@@ -1323,6 +1326,20 @@ public class TinyscriptEngine {
     	return TSValue.of(expr.getValue()); 
     }
     
+    /**
+     * `text ${a} text`: the texts and the values in the text form of String(x) and print.
+     */
+    public TSValue caseTemplateLiteral(TemplateLiteral expr) {
+    	StringBuilder result = new StringBuilder(expr.getParts().get(0));
+    	for (int i = 0; i < expr.getExpressions().size(); i++) {
+    		result.append(TSObject.stringify(execute(expr.getExpressions().get(i))));
+    		result.append(expr.getParts().get(i + 1));
+    	}
+    	String text = result.toString();
+    	recordStringCreation(text);
+    	return TSValue.of(text);
+    }
+
     public TSValue caseStringLiteral(StringLiteral expr) {
     	String result = expr.getValue();
     	recordStringCreation(result);

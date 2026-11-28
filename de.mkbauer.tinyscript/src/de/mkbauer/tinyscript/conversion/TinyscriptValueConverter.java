@@ -35,6 +35,89 @@ public class TinyscriptValueConverter extends DefaultTerminalConverters {
 		};
 	}
 
+	// The texts of template strings: `…`, `…${, }…${ and }…`, without the delimiters and with the
+	// escapes resolved (see template)
+	@ValueConverter(rule = "TEMPLATE_FULL")
+	public IValueConverter<String> TEMPLATE_FULL() {
+		return templatePart(1, 1);
+	}
+
+	@ValueConverter(rule = "TEMPLATE_HEAD")
+	public IValueConverter<String> TEMPLATE_HEAD() {
+		return templatePart(1, 2);
+	}
+
+	@ValueConverter(rule = "TEMPLATE_MIDDLE")
+	public IValueConverter<String> TEMPLATE_MIDDLE() {
+		return templatePart(1, 2);
+	}
+
+	@ValueConverter(rule = "TEMPLATE_TAIL")
+	public IValueConverter<String> TEMPLATE_TAIL() {
+		return templatePart(1, 1);
+	}
+
+	private static IValueConverter<String> templatePart(int before, int after) {
+		return new IValueConverter<String>() {
+			@Override
+			public String toValue(String string, INode node) {
+				if (string == null || string.length() < before + after)
+					throw new ValueConverterException("A template string is incomplete", node, null);
+				return template(string.substring(before, string.length() - after), node);
+			}
+
+			@Override
+			public String toString(String value) {
+				// Only for serializing a model, which tinyscript does not do
+				return value;
+			}
+		};
+	}
+
+	/**
+	 * The text of a part of a template string, with the escapes of string literals (a backslash
+	 * and n, t, r, b, f, a quote, a backslash, or u and four hex digits), and also a backslash and
+	 * ` or $ (a $ before { that does not start a value). A line break in the source is a line
+	 * break of the text (also CR LF, as in Javascript). Other escapes are an error, as in string
+	 * literals.
+	 */
+	static String template(String text, INode node) {
+		StringBuilder result = new StringBuilder();
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (c == '\r') {
+				result.append('\n');
+				if (i + 1 < text.length() && text.charAt(i + 1) == '\n')
+					i++;
+				continue;
+			}
+			if (c != '\\') {
+				result.append(c);
+				continue;
+			}
+			if (++i >= text.length())
+				throw error("A template string cannot end with \\", node);
+			char escaped = text.charAt(i);
+			switch (escaped) {
+				case 'n' -> result.append('\n');
+				case 't' -> result.append('\t');
+				case 'r' -> result.append('\r');
+				case 'b' -> result.append('\b');
+				case 'f' -> result.append('\f');
+				case '"', '\'', '\\', '`', '$' -> result.append(escaped);
+				case 'u' -> {
+					String hex = text.substring(i + 1, Math.min(i + 5, text.length()));
+					if (hex.length() < 4 || !hex.chars().allMatch(h -> Character.digit(h, 16) >= 0))
+						throw error("\\u needs four hex digits, e.g. \\u00e4", node);
+					result.append((char) Integer.parseInt(hex, 16));
+					i += 4;
+				}
+				default -> throw error("Unknown escape \\" + escaped + " in a template string (escapes: \\n \\t \\r \\b \\f \\uXXXX \\\" \\' \\\\ \\` \\$)", node);
+			}
+		}
+		return result.toString();
+	}
+
 	static Double parse(String text, INode node) {
 		boolean prefixed = text.length() > 1 && text.charAt(0) == '0' && "xXbBoO".indexOf(text.charAt(1)) >= 0;
 		int radix = !prefixed ? 10 : switch (Character.toLowerCase(text.charAt(1))) {

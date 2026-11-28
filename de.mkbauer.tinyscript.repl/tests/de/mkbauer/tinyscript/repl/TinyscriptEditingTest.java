@@ -56,6 +56,17 @@ public class TinyscriptEditingTest {
     }
 
     @Test
+    public void testOpenTemplateStrings() {
+        // A template string can span lines: it goes on until its closing `
+        assertTrue(TinyscriptSyntax.isOpen("const s = `first line"));
+        assertTrue(TinyscriptSyntax.isOpen("print(`a ${x"));
+        assertTrue(TinyscriptSyntax.isOpen("print(`a ${f({"));
+        assertFalse(TinyscriptSyntax.isOpen("print(`{ ( [`);"));
+        assertFalse(TinyscriptSyntax.isOpen("print(`${ { a: 1 }.a } ${`inner`} \\` ok`);"));
+        assertFalse(TinyscriptSyntax.isOpen("print(`a`); // `"));
+    }
+
+    @Test
     public void testTheWordToComplete() {
         assertEquals("Math.ma", TinyscriptLineParser.wordBefore("print(Math.ma"));
         assertEquals("point.", TinyscriptLineParser.wordBefore("let a = point."));
@@ -67,6 +78,8 @@ public class TinyscriptEditingTest {
         assertEquals("", TinyscriptLineParser.wordBefore("\"abc\".len"));
         assertEquals("", TinyscriptLineParser.wordBefore("f().x"));
         assertEquals("y", TinyscriptLineParser.wordBefore("print(\"a\", y"));
+        assertEquals("", TinyscriptLineParser.wordBefore("print(`Math.ma"));
+        assertEquals("Math.ma", TinyscriptLineParser.wordBefore("print(`a ${Math.ma"));
     }
 
     @Test
@@ -110,5 +123,10 @@ public class TinyscriptEditingTest {
         assertFalse(TinyscriptHighlighter.KEYWORD.equals(line.styleAt(28)));
         assertEquals(TinyscriptHighlighter.ATOM, line.styleAt(35));
         assertEquals(TinyscriptHighlighter.COMMAND, TinyscriptHighlighter.highlight("!load x.tys").styleAt(1));
+        // A template string, with the braces of its values, is one string
+        AttributedString template = TinyscriptHighlighter.highlight("print(`for ${ { a: 1 }.a } x`); let y;");
+        assertEquals(TinyscriptHighlighter.STRING, template.styleAt(7));
+        assertEquals(TinyscriptHighlighter.STRING, template.styleAt(26));
+        assertEquals(TinyscriptHighlighter.KEYWORD, template.styleAt(32));
     }
 }

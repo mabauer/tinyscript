@@ -65,6 +65,15 @@ final class TinyscriptLineParser implements Parser {
 					return true;
 				i = end + 2;
 			}
+			else if (c == '`') {
+				// In the text of a template, not in one of its ${…}, which is code
+				int end = TinyscriptSyntax.endOfTemplate(text, i);
+				if (end == TinyscriptSyntax.OPEN_TEXT)
+					return true;
+				if (end == TinyscriptSyntax.OPEN_VALUE)
+					return false;
+				i = end;
+			}
 			else if (c == '"' || c == '\'') {
 				int end = TinyscriptSyntax.endOfString(text, i);
 				if (end >= text.length() && (end - i < 2 || text.charAt(end - 1) != c || text.charAt(end - 2) == '\\'))

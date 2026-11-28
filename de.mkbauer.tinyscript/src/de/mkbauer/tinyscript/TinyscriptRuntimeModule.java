@@ -40,9 +40,27 @@ public class TinyscriptRuntimeModule extends AbstractTinyscriptRuntimeModule {
 		return TinyscriptLinkingDiagnosticMessageProvider.class;
 	}
 
-	// Number literals as in Javascript: 0xff, 0b1010, 0o17, 1_000_000
+	// Number literals as in Javascript: 0xff, 0b1010, 0o17, 1_000_000; the parts of template strings
 	@Override
 	public Class<? extends IValueConverterService> bindIValueConverterService() {
 		return TinyscriptValueConverter.class;
+	}
+
+	// The lexer with the tokens of template strings (TemplateLexer), for the parser
+	@Override
+	public Class<? extends org.eclipse.xtext.parser.antlr.Lexer> bindLexer() {
+		return de.mkbauer.tinyscript.parser.TemplateLexer.class;
+	}
+
+	@Override
+	public com.google.inject.Provider<? extends de.mkbauer.tinyscript.parser.antlr.lexer.InternalTinyscriptLexer> provideInternalTinyscriptLexer() {
+		return org.eclipse.xtext.parser.antlr.LexerProvider.create(de.mkbauer.tinyscript.parser.TemplateLexer.class);
+	}
+
+	@Override
+	public void configureRuntimeLexer(com.google.inject.Binder binder) {
+		binder.bind(org.eclipse.xtext.parser.antlr.Lexer.class)
+			.annotatedWith(com.google.inject.name.Names.named(org.eclipse.xtext.parser.antlr.LexerBindings.RUNTIME))
+			.to(de.mkbauer.tinyscript.parser.TemplateLexer.class);
 	}
 }

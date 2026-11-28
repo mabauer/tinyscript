@@ -23,6 +23,7 @@ import de.mkbauer.tinyscript.ts.TryStatement
 import de.mkbauer.tinyscript.ts.ConditionalExpression
 import de.mkbauer.tinyscript.ts.WhileStatement
 import de.mkbauer.tinyscript.ts.StringLiteral
+import de.mkbauer.tinyscript.ts.TemplateLiteral
 import de.mkbauer.tinyscript.ts.BlockStatement
 import de.mkbauer.tinyscript.ts.Block
 import de.mkbauer.tinyscript.TinyscriptModelUtil
@@ -1965,6 +1966,15 @@ class TinyscriptGenerator   {
 	
 	def dispatch generate(StringLiteral expr) {
 		quote(expr.value)
+	}
+
+	// `a ${x} b`: the texts and the values in the text form of String(x) (__ts_str), as in the
+	// interpreter; a concatenation in parentheses, so that it is one operand
+	def dispatch generate(TemplateLiteral expr) {
+		val result = new StringBuilder("(" + quote(expr.parts.get(0)))
+		for (i : 0 ..< expr.expressions.size)
+			result.append(" + __ts_str(" + expr.expressions.get(i).generate + ") + " + quote(expr.parts.get(i + 1)))
+		result.append(")").toString
 	}
 	
 	// A Javascript string literal for value (the parser has already resolved the escapes)

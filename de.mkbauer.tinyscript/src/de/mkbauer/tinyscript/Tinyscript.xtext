@@ -202,6 +202,7 @@ Atomic:
 	BooleanLiteral |
 	NumberLiteral |
     StringLiteral |
+    TemplateLiteral |
     ObjectInitializer |
     ArrayInitializer | 
     FunctionExpression
@@ -393,6 +394,14 @@ StringLiteral:
 	value=STRING
 ;
 
+// `text ${expr} text`, as in Javascript (no tagged templates). parts are the texts (one more
+// than the expressions), with their escapes resolved by the value converter.
+TemplateLiteral:
+	parts+=TEMPLATE_FULL
+	| parts+=TEMPLATE_HEAD expressions+=ArrowFunctionOrConditional
+		(parts+=TEMPLATE_MIDDLE expressions+=ArrowFunctionOrConditional)* parts+=TEMPLATE_TAIL
+;
+
 BooleanLiteral:
 	value=BOOLEAN
 ;
@@ -508,6 +517,14 @@ terminal STRING	:
 			'"' ( '\\' ('b'|'t'|'n'|'f'|'r'|'u'|'"'|"'"|'\\') | !('\\'|'"') )* '"' |
 			"'" ( '\\' ('b'|'t'|'n'|'f'|'r'|'u'|'"'|"'"|'\\') | !('\\'|"'") )* "'"
 		; 
+// The parts of a template string: `…` (FULL), `…${ (HEAD), }…${ (MIDDLE) and }…` (TAIL). Only
+// a lexer with state can tell the } that ends ${…} from the } of a block, so these tokens come
+// from TemplateLexer, not from the generated lexer ("synthetic").
+terminal TEMPLATE_FULL: 'synthetic:TEMPLATE_FULL';
+terminal TEMPLATE_HEAD: 'synthetic:TEMPLATE_HEAD';
+terminal TEMPLATE_MIDDLE: 'synthetic:TEMPLATE_MIDDLE';
+terminal TEMPLATE_TAIL: 'synthetic:TEMPLATE_TAIL';
+
 terminal ML_COMMENT	: '/*' -> '*/';
 terminal SL_COMMENT 	: '//' !('\n'|'\r')* ('\r'? '\n')?;
 

@@ -36,5 +36,7 @@ Export-Package: de.mkbauer.tinyscript,
  de.mkbauer.tinyscript.ts,
  de.mkbauer.tinyscript.ts.impl,
  de.mkbauer.tinyscript.ts.util,
- de.mkbauer.tinyscript.validation
+ de.mkbauer.tinyscript.validation,
+ de.mkbauer.tinyscript.parser,
+ de.mkbauer.tinyscript.parser.antlr.lexer
 Automatic-Module-Name: de.mkbauer.tinyscript

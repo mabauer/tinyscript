@@ -1,8 +1,58 @@
 import { StreamLanguage } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
 
+// A template string (`text ${value} text`) may span lines and contain other templates: the
+// texts and ${…} values that are open, innermost last
+type Frame = { kind: 'text' } | { kind: 'value'; depth: number }
+
 interface State {
   inBlockComment: boolean
+  template: Frame[]
+}
+
+function copyState(state: State): State {
+  return { inBlockComment: state.inBlockComment, template: state.template.map(frame => ({ ...frame })) }
+}
+
+// The position after the string literal whose quote is at pos (or the end of the line)
+function endOfString(line: string, pos: number): number {
+  const quote = line[pos++]
+  while (pos < line.length) {
+    const c = line[pos++]
+    if (c === '\\') { pos++; continue }
+    if (c === quote) break
+  }
+  return Math.min(pos, line.length)
+}
+
+/**
+ * Scans a template string from pos to its end or to the end of the line, with the open frames
+ * (pushed and popped as texts and values open and close). The whole template, with its values,
+ * is one string token. Returns the position after the part scanned.
+ */
+export function scanTemplate(line: string, pos: number, frames: Frame[]): number {
+  while (pos < line.length && frames.length > 0) {
+    const frame = frames[frames.length - 1]
+    const c = line[pos]
+    if (frame.kind === 'text') {
+      if (c === '\\') { pos += 2; continue }
+      if (c === '`') { frames.pop(); pos++; continue }
+      if (c === '$' && line[pos + 1] === '{') { frames.push({ kind: 'value', depth: 0 }); pos += 2; continue }
+      pos++
+    } else {
+      if (c === '"' || c === "'") { pos = endOfString(line, pos); continue }
+      if (c === '`') { frames.push({ kind: 'text' }); pos++; continue }
+      if (c === '{') { frame.depth++; pos++; continue }
+      if (c === '}') {
+        if (frame.depth === 0) frames.pop()
+        else frame.depth--
+        pos++
+        continue
+      }
+      pos++
+    }
+  }
+  return Math.min(pos, line.length)
 }
 
 // Keywords and literals of the tinyscript grammar (Tinyscript.xtext)
@@ -20,8 +70,19 @@ const ATOMS = new Set([
  * Used by tests; the StreamLanguage definition uses the same logic.
  */
 export function tokenizeLine(line: string): Array<{ text: string; type: string | null }> {
+  return tokenizeLines([line])[0]
+}
+
+/**
+ * Tokenize lines, with the state (block comments, template strings) carried from line to line.
+ */
+export function tokenizeLines(lines: string[]): Array<Array<{ text: string; type: string | null }>> {
+  const state: State = { inBlockComment: false, template: [] }
+  return lines.map(line => tokenizeOneLine(line, state))
+}
+
+function tokenizeOneLine(line: string, state: State): Array<{ text: string; type: string | null }> {
   const result: Array<{ text: string; type: string | null }> = []
-  const state: State = { inBlockComment: false }
 
   // Minimal stream impl that covers what our token() function needs
   let pos = 0
@@ -43,6 +104,12 @@ export function tokenizeLine(line: string): Array<{ text: string; type: string |
       return { text: line.slice(start, pos), type: 'comment' }
     }
 
+    // Inside a template string from the line before
+    if (state.template.length > 0) {
+      pos = scanTemplate(line, pos, state.template)
+      return { text: line.slice(start, pos), type: 'string' }
+    }
+
     // Skip whitespace
     if (/\s/.test(line[pos])) {
       while (pos < line.length && /\s/.test(line[pos])) pos++
@@ -53,11 +120,14 @@ export function tokenizeLine(line: string): Array<{ text: string; type: string |
 
     // Strings
     if (ch === '"' || ch === "'") {
-      while (pos < line.length) {
-        const c = line[pos++]
-        if (c === '\\') { pos++; continue }
-        if (c === ch) break
-      }
+      pos = endOfString(line, start)
+      return { text: line.slice(start, pos), type: 'string' }
+    }
+
+    // Template strings
+    if (ch === '`') {
+      state.template = [{ kind: 'text' }]
+      pos = scanTemplate(line, pos, state.template)
       return { text: line.slice(start, pos), type: 'string' }
     }
 
@@ -118,9 +188,16 @@ export function tokenizeLine(line: string): Array<{ text: string; type: string |
 }
 
 export const tinyscriptLanguage = StreamLanguage.define<State>({
-  startState: () => ({ inBlockComment: false }),
+  startState: () => ({ inBlockComment: false, template: [] }),
+  copyState,
 
   token(stream, state): string | null {
+    // Inside a template string from the line before
+    if (state.template.length > 0) {
+      stream.pos = scanTemplate(stream.string, stream.pos, state.template)
+      return 'string'
+    }
+
     // Inside block comment
     if (state.inBlockComment) {
       while (!stream.eol()) {
@@ -140,11 +217,14 @@ export const tinyscriptLanguage = StreamLanguage.define<State>({
 
     // Strings
     if (ch === '"' || ch === "'") {
-      while (!stream.eol()) {
-        const c = stream.next()
-        if (c === '\\') { stream.next(); continue }
-        if (c === ch) break
-      }
+      stream.pos = endOfString(stream.string, stream.pos - 1)
+      return 'string'
+    }
+
+    // Template strings
+    if (ch === '`') {
+      state.template = [{ kind: 'text' }]
+      stream.pos = scanTemplate(stream.string, stream.pos, state.template)
       return 'string'
     }
 

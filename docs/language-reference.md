@@ -126,8 +126,26 @@ no difference, with these escape sequences:
 | `\u00e4`         | The character with this UTF-16 code (four hex digits) |
 
 Any other escape is a syntax error, also those that Javascript knows (`\x41`,
-`\0`, `\/`, `\u{1F600}`). There are no template literals (`` `…` ``): build
-strings with `+`.
+`\0`, `\/`, `\u{1F600}`).
+
+**Template strings** put values into a text, as in Javascript:
+
+```
+const name = "Ada";
+const n = 3;
+print(`Hello ${name}, you have ${n} new messages`);   // Hello Ada, you have 3 new messages
+print(`${[1, "a"]} ${{ x: 1 }} ${n > 2}`);             // [1, "a"] {x: 1} true
+```
+
+- A value in `${…}` is any expression, also with object literals, blocks and
+  other template strings inside. It is converted as `String(x)` and `print` do
+  (strings inside arrays and objects in quotes, an object with its own
+  `toString` by calling it), also `null` and `undefined`.
+- The escapes of string literals work, and `` \` `` and `\$` write a backtick or
+  a `$` before `{`. A template string may span lines; a line break in it is
+  `\n`.
+- A template string is a string: `` `a` == "a" ``. There are no tagged templates
+  (`` f`…` ``) and no `String.raw`.
 
 ```
 const s = "hello";
@@ -1710,7 +1728,7 @@ reported as a `TinyscriptSyntaxError`:
 
 - **Syntax:** a missing `;` or brace, and what tinyscript leaves out of
   Javascript, with a hint what to write instead (`var`, `switch`, `finally`,
-  template literals, the counting `for` loop, `extends`, an assignment inside an
+  tagged templates, the counting `for` loop, `extends`, an assignment inside an
   expression such as `if (x = 2)` or `a = b = 1`).
 - **Names:** an unknown name, a variable used above its declaration in the same
   block, a name declared twice in a scope ("Duplicate identifier"), assigning to
@@ -1868,7 +1886,8 @@ instead.
 
 Syntax:
 
-- **Template literals** — no backtick strings; build strings with `+`
+- **Tagged templates** (`` f`…` ``) and `String.raw` — template strings
+  themselves are supported (see [Strings](#strings))
 - **Regular expressions** — no regex literals or `RegExp`; to read structured
   text, use `parse` / `findAll` of `std:string`
 - **`switch`** — use `if` / `else if`
@@ -2137,6 +2156,7 @@ Reserved (a syntax error with a hint what to write instead): `var`, `finally`,
 ```
 42        3.14      1e6       // numbers
 "hello"   'world'             // strings
+`n = ${n}`                    // template string
 true      false               // booleans
 null      undefined           // null, undefined
 [1, 2, 3]                    // array

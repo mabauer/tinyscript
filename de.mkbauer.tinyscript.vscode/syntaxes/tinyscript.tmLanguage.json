@@ -47,12 +47,32 @@
           "begin": "'",
           "end": "'|$",
           "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "name": "string.template.tinyscript",
+          "begin": "`",
+          "end": "`",
+          "patterns": [{ "include": "#escapes" }, { "include": "#template-expression" }]
         }
       ]
     },
+    "template-expression": {
+      "name": "meta.template.expression.tinyscript",
+      "begin": "\\$\\{",
+      "end": "\\}",
+      "beginCaptures": { "0": { "name": "punctuation.definition.template-expression.begin.tinyscript" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.template-expression.end.tinyscript" } },
+      "patterns": [{ "include": "#template-braces" }, { "include": "$self" }]
+    },
+    "template-braces": {
+      "comment": "Braces inside ${…} (an object literal, a block), so that their } does not end the value",
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [{ "include": "#template-braces" }, { "include": "$self" }]
+    },
     "escapes": {
       "patterns": [
-        { "name": "constant.character.escape.tinyscript", "match": "\\\\(u[0-9A-Fa-f]{4}|[btnfr\"'\\\\])" },
+        { "name": "constant.character.escape.tinyscript", "match": "\\\\(u[0-9A-Fa-f]{4}|[btnfr\"'\\\\`$])" },
         { "name": "invalid.illegal.escape.tinyscript", "match": "\\\\." }
       ]
     },

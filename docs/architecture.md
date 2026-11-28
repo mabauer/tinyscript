@@ -108,13 +108,31 @@ From it, Xtext generates:
 | Top-level               | `Tinyscript` (imports, then `Global`), `ImportStatement`, `Statement`                                                                                                                                                                                                                                                          |
 | Statements              | `VariableStatement`, `FunctionDeclaration`, `ClassDeclaration`, `ReturnStatement`, `IfStatement`, `ForStatement`, `WhileStatement`, `BreakStatement`, `ContinueStatement`, `ThrowStatement`, `TryStatement`, `AssertStatement`, `BlockStatement`, `ExpressionStatement`                                                        |
 | Expression precedence   | `AssignmentExpression` → `ArrowFunctionOrConditional` → `ConditionalExpression` → `CoalesceExpression` → `OrExpression` → `AndExpression` → `BitOrExpression` → `BitXorExpression` → `BitAndExpression` → `EqualityExpression` → `CompareExpression` → `ShiftExpression` → `Addition` → `Multiplication` → `Unary` → `Primary` |
-| Literals / initializers | `NumberLiteral`, `StringLiteral`, `BooleanLiteral`, `NullObject`, `UndefinedLiteral`, `ObjectInitializer`, `ArrayInitializer`, `FunctionExpression`, `ArrowFunctionHead`                                                                                                                                                       |
+| Literals / initializers | `NumberLiteral`, `StringLiteral`, `TemplateLiteral`, `BooleanLiteral`, `NullObject`, `UndefinedLiteral`, `ObjectInitializer`, `ArrayInitializer`, `FunctionExpression`, `ArrowFunctionHead`                                                                                                                                    |
 | Patterns                | `ArrayPattern`, `ObjectPattern` (in declarations, `for` loops and parameters)                                                                                                                                                                                                                                                  |
 | Property/call chain     | `CallOrPropertyAccess` with `CallSuffix`, `DotPropertyAccessSuffix` and `ComputedPropertyAccessSuffix`                                                                                                                                                                                                                         |
 
 Operators are enums in the AST (`BinaryOperator`, `UnaryOperator`,
 `IncrementOperator`); `Operators` has helpers such as `baseOf` (the operator of
 a compound assignment).
+
+**Template strings and the lexer.** In `` `a ${f({ x: 1 })} b` `` only the
+braces opened inside `${…}` tell the `}` that ends it from the `}` of an object
+or a block, which a generated ANTLR lexer (without state) cannot do. So the
+parts of a template (`` `…` ``, `` `…${ ``, `}…${`, `` }…` ``) are synthetic
+terminals in the grammar (`terminal TEMPLATE_HEAD: 'synthetic:TEMPLATE_HEAD';`),
+which the generated lexer never produces; `parser/TemplateLexer`, a subclass of
+it, reads them itself at a `` ` `` and at the `}` that ends a `${…}`, with the
+state in `parser/TemplateTokens` (a stack of the braces opened inside each open
+`${`). The same class serves the content assist lexer of the IDE
+(`ide/contentassist/antlr/TemplateLexer`) and highlighting in Eclipse; the
+bindings are in `TinyscriptRuntimeModule`, `TinyscriptIdeModule` and
+`TinyscriptUiModule`. Because of the synthetic terminals, Xtext generated the
+`TinyscriptTokenSource` classes (in `src`, meant for indentation tokens: here
+they pass the tokens on) and turns off partial reparsing in the editor, which is
+right for a lexer with state. The value converter resolves the escapes of the
+parts; the interpreter and the generator put the values in with the text form of
+`String(x)` (`__ts_str`).
 
 **Generated output location:** `de.mkbauer.tinyscript/src-gen/`
 

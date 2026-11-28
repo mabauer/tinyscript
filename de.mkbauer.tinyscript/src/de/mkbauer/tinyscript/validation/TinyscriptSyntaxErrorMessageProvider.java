@@ -64,6 +64,9 @@ public class TinyscriptSyntaxErrorMessageProvider extends SyntaxErrorMessageProv
 			return null;
 		Token previous = previous(tokens, index);
 		String before = previous != null ? previous.getText() : "";
+		// A template string without its closing ` (TemplateTokens)
+		if (de.mkbauer.tinyscript.parser.TemplateTokens.isUnterminated(offending))
+			return de.mkbauer.tinyscript.parser.TemplateTokens.UNTERMINATED;
 		if (UNSUPPORTED.containsKey(text))
 			return UNSUPPORTED.get(text);
 		if (UNSUPPORTED.containsKey(before))
@@ -97,8 +100,9 @@ public class TinyscriptSyntaxErrorMessageProvider extends SyntaxErrorMessageProv
 		if (isNumberWithDot(context, previous) && isName(context, offending))
 			return "A method of a number literal needs parentheses, as in Javascript: ("
 					+ before.substring(0, before.length() - 1) + ")." + text + "(…)";
-		if (text.equals("`"))
-			return "Template strings (`…`) are not supported: build strings with +, e.g. \"Hello \" + name";
+		// f`…`: a template right after a name or a call
+		if (text.startsWith("`") && previous != null && (isName(context, previous) || before.equals(")") || before.equals("]")))
+			return "Tagged templates (f`…`) are not supported: call the function with a template string, f(`…`)";
 		String arrowParametersHint = arrowParametersHint(tokens, index, text, before);
 		if (arrowParametersHint != null)
 			return arrowParametersHint;

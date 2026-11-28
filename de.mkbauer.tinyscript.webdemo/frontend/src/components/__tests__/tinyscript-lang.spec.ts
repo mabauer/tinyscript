@@ -1,8 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { tokenizeLine } from '../tinyscript-lang'
+import { tokenizeLine, tokenizeLines } from '../tinyscript-lang'
 
 function typeOf(line: string, word: string): string | null {
   const tokens = tokenizeLine(line)
+  const tok = tokens.find(t => t.text === word)
+  return tok ? tok.type : null
+}
+
+function typeOfIn(tokens: Array<{ text: string; type: string | null }>, word: string): string | null {
   const tok = tokens.find(t => t.text === word)
   return tok ? tok.type : null
 }
@@ -78,6 +83,19 @@ describe('tinyscript-lang tokenizer', () => {
     expect(tokens.some(t => t.text === '3')).toBe(true)
     // no token should have type 'undefined' as a string
     expect(types.every(t => t !== 'undefined')).toBe(true)
+  })
+
+  it('a template string with its values is one string token', () => {
+    const tokens = tokenizeLine('print(`a ${ { b: 1 }.b } ${"}"} ${`inner ${x}`} c`); let y')
+    expect(tokens.find(t => t.type === 'string')?.text).toBe('`a ${ { b: 1 }.b } ${"}"} ${`inner ${x}`} c`')
+    expect(typeOfIn(tokens, 'let')).toBe('keyword')
+  })
+
+  it('a template string can span lines', () => {
+    const lines = tokenizeLines(['const s = `first ${f({', '  a: 1 })} second', 'third`; let y'])
+    expect(lines[1].every(t => t.type === 'string')).toBe(true)
+    expect(lines[2][0]).toEqual({ text: 'third`', type: 'string' })
+    expect(typeOfIn(lines[2], 'let')).toBe('keyword')
   })
 
   it('Tinyscript for (var x: arr) — colon tokenizes without error', () => {
