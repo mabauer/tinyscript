@@ -1,22 +1,48 @@
 // Standard library: string helpers.  import words from "std:string";
+// Wrong arguments are a TypeError, as for the builtins: a programming error that catch does not get.
 
-// Whether c is a whitespace character: a space, a tab or a line break
+// Whether c is a whitespace character: a space, a tab or a line break (false for undefined)
 export function isWhitespace(c) {
-	return c == " " || c == "\t" || c == "\n" || c == "\r";
+	checkCharacter(c, "isWhitespace");
+	return whitespace(c);
 }
 
 // Whether c is a digit 0 to 9 (false for undefined, e.g. "abc"[5])
 export function isDigit(c) {
+	checkCharacter(c, "isDigit");
+	return digit(c);
+}
+
+// The checks of the exported functions, once at the call; inside the module, whitespace and
+// digit go without them (they run for each character)
+function checkCharacter(c, caller) {
+	if (c != null && typeof c != "string") {
+		throw new TypeError(caller + " needs a character (a string), not " + typeof c);
+	}
+}
+
+function checkText(text, caller) {
+	if (typeof text != "string") {
+		throw new TypeError(caller + ": the text must be a string, not " + typeof text);
+	}
+}
+
+function whitespace(c) {
+	return c == " " || c == "\t" || c == "\n" || c == "\r";
+}
+
+function digit(c) {
 	return c != null && c >= "0" && c <= "9";
 }
 
 // The words of text, separated by any amount of whitespace:
 // words(" 3   4\n") is ["3", "4"] (Javascript: text.trim().split(/\s+/))
 export function words(text) {
+	checkText(text, "words");
 	const result = [];
 	let word = "";
 	for (const c : text) {
-		if (!isWhitespace(c)) {
+		if (!whitespace(c)) {
 			word += c;
 		}
 		else if (word != "") {
@@ -33,12 +59,13 @@ export function words(text) {
 // All integers in a text, also negative ones: "p=0,4 v=3,-3" gives [0, 4, 3, -3],
 // "Button A: X+94, Y+34" gives [94, 34]
 export function integers(text) {
+	checkText(text, "integers");
 	const result = [];
 	let number = "";
 	// One step beyond the end, so that a number at the end is completed as well
 	for (const i : range(text.length + 1)) {
 		const c = text[i];
-		if (isDigit(c) || c == "-" && number == "" && isDigit(text[i + 1])) {
+		if (digit(c) || c == "-" && number == "" && digit(text[i + 1])) {
 			number += c;
 		}
 		else if (number != "") {
@@ -62,7 +89,7 @@ const NUMBER_TYPES = ["d", "f", "g"];
 // The parts of a format: strings (literal text) and fields ({ type: "" for {}, or "d", ... })
 function compileFormat(format, caller, textAtTheEnd) {
 	if (typeof format != "string") {
-		throw new Error(caller + ": the format must be a string, not " + typeof format);
+		throw new TypeError(caller + ": the format must be a string, not " + typeof format);
 	}
 	const parts = [];
 	let literal = "";
@@ -84,7 +111,7 @@ function compileFormat(format, caller, textAtTheEnd) {
 				type = spec[1];
 			}
 			if (end < 0 || type == null) {
-				throw new Error(caller + ": unknown field {" + spec + (end < 0 ? "" : "}")
+				throw new TypeError(caller + ": unknown field {" + spec + (end < 0 ? "" : "}")
 					+ " in \"" + format + "\" (fields: {}, {:d}, {:f}, {:g}, {:w}, {:l}, {:S}; {{ and }} for braces)");
 			}
 			if (literal != "") {
@@ -95,7 +122,7 @@ function compileFormat(format, caller, textAtTheEnd) {
 			i = end + 1;
 		}
 		else if (c == "}") {
-			throw new Error(caller + ": a single } in \"" + format + "\" (write }} for a brace)");
+			throw new TypeError(caller + ": a single } in \"" + format + "\" (write }} for a brace)");
 		}
 		else {
 			literal += c;
@@ -106,13 +133,13 @@ function compileFormat(format, caller, textAtTheEnd) {
 		parts.push(literal);
 	}
 	if (parts.length == 0) {
-		throw new Error(caller + ": the format is empty");
+		throw new TypeError(caller + ": the format is empty");
 	}
 	// {} ends where the text after it starts, so it needs some (parse: or the end of the text)
 	for (const k : range(parts.length)) {
 		const next = parts[k + 1];
 		if (typeof parts[k] == "object" && parts[k].type == "" && typeof next != "string" && (next != null || !textAtTheEnd)) {
-			throw new Error(caller + ": {} needs text after it in \"" + format + "\", to know where it ends");
+			throw new TypeError(caller + ": {} needs text after it in \"" + format + "\", to know where it ends");
 		}
 	}
 	return parts;
@@ -151,11 +178,11 @@ function isLetter(c) {
 }
 
 function isWordCharacter(c) {
-	return isLetter(c) || isDigit(c) || c == "_";
+	return isLetter(c) || digit(c) || c == "_";
 }
 
 function digitsEnd(text, pos) {
-	while (isDigit(text[pos])) {
+	while (digit(text[pos])) {
 		pos++;
 	}
 	return pos;
@@ -168,7 +195,7 @@ function numberEnd(type, text, pos) {
 	if (type == "d") {
 		return end > start ? end : -1;
 	}
-	const point = text[end] == "." && isDigit(text[end + 1]);
+	const point = text[end] == "." && digit(text[end + 1]);
 	if (point) {
 		end = digitsEnd(text, end + 1);
 	}
@@ -205,7 +232,7 @@ function fieldEnd(type, text, pos, next) {
 		return numberEnd(type, text, pos);
 	}
 	let end = pos;
-	while (text[end] != null && (type == "w" ? isWordCharacter(text[end]) : type == "l" ? isLetter(text[end]) : !isWhitespace(text[end]))) {
+	while (text[end] != null && (type == "w" ? isWordCharacter(text[end]) : type == "l" ? isLetter(text[end]) : !whitespace(text[end]))) {
 		end++;
 	}
 	return end > pos ? end : -1;
@@ -233,12 +260,6 @@ function matchAt(parts, text, pos) {
 		}
 	}
 	return { values, end: pos };
-}
-
-function checkText(text, caller) {
-	if (typeof text != "string") {
-		throw new Error(caller + ": the text must be a string, not " + typeof text);
-	}
 }
 
 // The values of the fields if the whole text (up to trailing whitespace) fits the format,
@@ -282,6 +303,7 @@ export function findAll(format, text) {
 // The blocks of a text: groups of lines separated by blank lines, each as an array of its
 // lines. blocks("a\nb\n\nc\n") is [["a", "b"], ["c"]]; also for Windows line breaks (\r\n).
 export function blocks(text) {
+	checkText(text, "blocks");
 	const result = [];
 	let block = [];
 	for (const line : text.split("\n")) {

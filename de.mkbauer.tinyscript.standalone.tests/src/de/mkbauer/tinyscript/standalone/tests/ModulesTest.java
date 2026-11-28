@@ -210,11 +210,10 @@ public class ModulesTest extends TinyscriptTranspilerTestBase {
         Path main = write("main.tys", "import min, max from \"std:array\";\n"
                 + "print(min([3, -1, 2]), max([3, -1, 2]), min(range(5, 10)), max(range(5)), min([7]), max(new Set([1.5, 2.5])));\n"
                 + "print(min([\"pear\", \"apple\", \"fig\"]), max(\"tinyscript\"), max([2, Infinity]), min([-0.5, 0]));\n"
-                + "const scores = new Map([[\"a\", 3], [\"b\", 7]]); print(max(scores.values()), min(scores.keys()));\n"
-                + "try { max([]); } catch (e) { print(e.message); }");
-        assertEquals("-1 3 5 4 7 2.5\napple y Infinity -0.5\n7 a\nmax: there are no elements\n", runModule(main));
+                + "const scores = new Map([[\"a\", 3], [\"b\", 7]]); print(max(scores.values()), min(scores.keys()));");
+        assertEquals("-1 3 5 4 7 2.5\napple y Infinity -0.5\n7 a\n", runModule(main));
         assertSameOutputModule(main);
-        // Mixed elements cannot be compared (as with <)
+        // No elements, or mixed ones, are a TypeError (StdTypeErrorsTest)
         assertThrows(TinyscriptTypeError.class, () -> runModule(write("mixed.tys", "import min from \"std:array\";\nprint(min([1, \"2\"]));")));
     }
 
@@ -222,9 +221,9 @@ public class ModulesTest extends TinyscriptTranspilerTestBase {
     public void testStdMathGcdAndLcm() throws IOException {
         Path main = write("main.tys", "import gcd, lcm from \"std:math\";\n"
                 + "print(gcd(12, 18), gcd(-12, 18), gcd(0, 5), gcd(7, 0), lcm(4, 6), lcm(-4, 6), lcm(0, 5));\n"
-                + "print([3739, 3761, 3797, 4001].reduce(lcm), [2, 3, 4].reduce(lcm, 1));\n"
-                + "try { gcd(1.5, 2); } catch (e) { print(e.message); }");
-        assertEquals("6 6 5 7 12 12 0\n213632807105063 12\ngcd needs two integers, not 1.5 and 2\n", runModule(main));
+                + "print([3739, 3761, 3797, 4001].reduce(lcm), [2, 3, 4].reduce(lcm, 1));");
+        // Wrong arguments are a TypeError (StdTypeErrorsTest)
+        assertEquals("6 6 5 7 12 12 0\n213632807105063 12\n", runModule(main));
         assertSameOutputModule(main);
     }
 

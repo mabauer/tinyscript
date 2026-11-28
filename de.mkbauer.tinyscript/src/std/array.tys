@@ -1,10 +1,14 @@
 // Standard library: helpers for collections.  import sum, max, reverse from "std:array";
 // (They work on anything the for loop goes through: arrays, ranges, strings, Sets and Maps.)
+// Wrong arguments are a TypeError, as for the builtins: a programming error that catch does not get.
 
 // The sum of the numbers in items
 export function sum(items) {
 	let result = 0;
 	for (const x : items) {
+		if (typeof x != "number") {
+			throw new TypeError("sum needs numbers, not " + typeof x);
+		}
 		result = result + x;
 	}
 	return result;
@@ -45,28 +49,37 @@ export function reverse(items) {
 	return result;
 }
 
-// The smallest element of items: numbers, or strings (compared with <); an error if there is none
+// The smallest element of items: numbers, or strings (compared with <); a TypeError if there is none
 export function min(items) {
 	return extreme("min", items, (a, b) => a < b);
 }
 
-// The largest element of items: numbers, or strings (compared with >); an error if there is none
+// The largest element of items: numbers, or strings (compared with >); a TypeError if there is none
 export function max(items) {
 	return extreme("max", items, (a, b) => a > b);
 }
 
-// The element that is better than all others, by better(a, b)
+// The element that is better than all others, by better(a, b). As in [].reduce(f), no elements
+// are a TypeError: whether there can be none is known before the call.
 function extreme(name, items, better) {
 	let result = undefined;
 	let first = true;
 	for (const x : items) {
+		if (first) {
+			if (typeof x != "number" && typeof x != "string") {
+				throw new TypeError(name + " needs numbers or strings, all of one kind, not " + typeof x);
+			}
+		}
+		else if (typeof x != typeof result) {
+			throw new TypeError(name + " needs numbers or strings, all of one kind, not " + typeof result + " and " + typeof x);
+		}
 		if (first || better(x, result)) {
 			result = x;
 		}
 		first = false;
 	}
 	if (first) {
-		throw new Error(name + ": there are no elements");
+		throw new TypeError(name + ": there are no elements");
 	}
 	return result;
 }

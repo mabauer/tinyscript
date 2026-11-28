@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import de.mkbauer.tinyscript.TinyscriptRuntimeException;
-import de.mkbauer.tinyscript.interpreter.TinyscriptError;
+import de.mkbauer.tinyscript.interpreter.TinyscriptTypeError;
 
 /**
  * parse and findAll of std:string: reading structured text with a format, as Python's parse
@@ -133,13 +133,14 @@ public class ParseTest extends TinyscriptTranspilerTestBase {
     @Test
     public void testAnErrorInTheFormatIsReportedAtTheCall() {
         // Not at the throw inside std/string.tys
-        TinyscriptRuntimeException e = assertThrows(TinyscriptError.class, () -> runModule(script("const x = 1;\nprint(parse(\"{:x}\", \"1\"));")));
+        TinyscriptRuntimeException e = assertThrows(TinyscriptTypeError.class, () -> runModule(script("const x = 1;\nprint(parse(\"{:x}\", \"1\"));")));
         assertEquals(3, e.getAffectedLine());
         assertTrue(e.getAffectedFilename().endsWith("main.tys"), e.getAffectedFilename());
     }
 
     private String errorMessage(String code) {
-        TinyscriptRuntimeException e = assertThrows(TinyscriptError.class, () -> runModule(script(code)));
+        // A wrong format or text is a programming error, as for the builtins
+        TinyscriptRuntimeException e = assertThrows(TinyscriptTypeError.class, () -> runModule(script(code)));
         return e.getMessage();
     }
 }

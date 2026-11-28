@@ -189,7 +189,10 @@ public class TinyscriptEngine {
 		addToGlobalObject("Array", new ArrayConstructor(this));
 		addToGlobalObject("Map", new MapConstructor(this));
 		addToGlobalObject("Set", new SetConstructor(this));
-		addToGlobalObject("Error", new ErrorConstructor(this));
+		ErrorConstructor error = new ErrorConstructor(this);
+		addToGlobalObject("Error", error);
+		typeErrorConstructor = new ErrorConstructor(this, ErrorConstructor.TYPE_ERROR, error);
+		addToGlobalObject(ErrorConstructor.TYPE_ERROR, typeErrorConstructor);
 
 		BuiltinFunction number = NumberFunctions.createNumber(this);
 		numberPrototype = (TSObject) number.get("prototype");
@@ -319,6 +322,9 @@ public class TinyscriptEngine {
 		return objectPrototype;
 	}
 	
+	// TypeError: throw of one of its objects is a programming error (caseThrowStatement)
+	private ErrorConstructor typeErrorConstructor;
+
 	public BuiltinConstructor getConstructor(String name) {
 		if (globalContext.get(name) instanceof BuiltinConstructor ctor)
 			return ctor;
@@ -857,6 +863,9 @@ public class TinyscriptEngine {
     	TSValue value = execute(object.getExpr());
     	if (!(value instanceof ErrorObject error))
     		throw new TinyscriptTypeError("throw needs an Error object, e.g. throw new Error(\"...\"), not " + value.typeOf(), object);
+    	// A TypeError is a programming error, as one of a builtin: catch does not get it
+    	if (typeErrorConstructor.isInstance(error))
+    		throw new TinyscriptTypeError(error.getMessage(), object);
     	TinyscriptRuntimeException origin = error.getOrigin();
     	if (origin != null && error.getMessage().equals(origin.getMessage()))
     		throw origin;
