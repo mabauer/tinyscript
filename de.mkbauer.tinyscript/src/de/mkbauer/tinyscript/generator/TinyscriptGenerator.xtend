@@ -373,6 +373,42 @@ class TinyscriptGenerator   {
 			}
 			return __ts_cannotAdd(obj1, obj2);
 		}
+		// Like the interpreter (formatValue): the text of a value in a template with a format,
+		// [<|>][0][width][.digits][f|d] (path and spec for the messages)
+		function __ts_format(value, path, spec, align, zero, width, digits, type) {
+			const number = typeof value === "number";
+			let text;
+			if (type === "f") {
+				if (!number) {
+					throw new TypeError("The format " + spec + " needs a number, but " + path + " is " + __ts_kind(value));
+				}
+				text = value.toFixed(digits >= 0 ? digits : 6);
+			}
+			else if (type === "d") {
+				if (!(number && Math.trunc(value) === value)) {
+					throw new TypeError("The format d needs an integer, but " + path + " is " + (number ? __ts_str(value) : __ts_kind(value)));
+				}
+				text = __ts_str(value);
+			}
+			else {
+				text = __ts_str(value);
+			}
+			const padding = width - text.length;
+			if (zero) {
+				if (!number) {
+					throw new TypeError("The format " + spec + " pads numbers with zeros, but " + path + " is " + __ts_kind(value));
+				}
+				if (padding > 0) {
+					const sign = text.startsWith("-") ? 1 : 0;
+					text = text.slice(0, sign) + "0".repeat(padding) + text.slice(sign);
+				}
+			}
+			else if (padding > 0) {
+				const right = align !== "" ? align === ">" : number;
+				text = right ? " ".repeat(padding) + text : text + " ".repeat(padding);
+			}
+			return text;
+		}
 		// Like the interpreter: undefined or null next to a string is a forgotten value
 		function __ts_missing(value) {
 			throw new TypeError("'+' joins a string with " + value + ": give a default with ??, or convert it on purpose with String(x)");
@@ -2000,7 +2036,12 @@ class TinyscriptGenerator   {
 				var code = if (part.first == "this") "this" else templateName(part.first, expr)
 				for (key : part.names.subList(1, part.names.size))
 					code = "__ts_get(" + code + ", " + quote(key) + ")"
-				"__ts_str(" + code + ")"
+				val f = part.format
+				if (f === null)
+					"__ts_str(" + code + ")"
+				else
+					"__ts_format(" + code + ", " + quote(part.toString) + ", " + quote(f.text) + ", " + quote(if (f.align == 0) "" else String.valueOf(f.align))
+						+ ", " + f.zero + ", " + f.width + ", " + f.digits + ", " + quote(if (f.type == 0) "" else String.valueOf(f.type)) + ")"
 			}
 		}
 	}
