@@ -191,10 +191,17 @@ public non-sealed class TSObject implements TSValue {
 		return frozen;
 	}
 
+	/**
+	 * Sets the prototype (for Java code: Object.create, new, classes). o.__proto__ reads it (see
+	 * get); a script cannot set it.
+	 */
 	public void setPrototype(TSObject proto) {
 		this.proto = proto;
-		defineDefaultProperty("__proto__", proto != null ? proto : TSValue.NULL);
 	}
+
+	public static final String PROTO = "__proto__";
+
+	public static final String NO_PROTO = "__proto__ cannot be changed: to make an object with a prototype, use Object.create(proto)";
 	
 	public TSObject getPrototype() {
 		return proto;
@@ -205,6 +212,10 @@ public non-sealed class TSObject implements TSValue {
 		TSPropertyDescriptor desc = properties.get(key);
 		if (desc != null)
 			return desc.getValue();
+		// As in Javascript, o.__proto__ is the prototype (unless o has an own property of that
+		// name, e.g. from JSON.parse); it is not an own property
+		if (key.equals(PROTO))
+			return proto != null ? proto : TSValue.NULL;
 		if (proto != null) {
 			result = proto.get(key);
 			if (result != null)
@@ -218,6 +229,8 @@ public non-sealed class TSObject implements TSValue {
 		if (frozen)
 			throw new TinyscriptTypeError("Cannot set '" + key + "': builtins are read-only");
 		TSPropertyDescriptor desc = properties.get(key);
+		if (desc == null && key.equals(PROTO))
+			throw new TinyscriptTypeError(NO_PROTO);
 		if (desc != null) {
 			// Like Javascript's strict mode: assigning to a read-only property is an error
 			if (!desc.isWritable())
@@ -249,9 +262,7 @@ public non-sealed class TSObject implements TSValue {
 	}
 	
 	public List<String> getOwnPropertyNames() {
-		return (orderedKeys().stream()
-				.filter(key -> !key.startsWith("__"))
-				.collect(Collectors.toList()));
+		return orderedKeys();
 	}
 
 	private void noteKey(String key) {

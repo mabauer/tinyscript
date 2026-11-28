@@ -127,7 +127,7 @@ public class ObjectConstructor extends BuiltinConstructor {
 			throw new TinyscriptTypeError("defineProperty() needs a descriptor object, not " + args[2].typeOf());
 		if (object.isFrozen())
 			throw new TinyscriptTypeError("Cannot define '" + key + "': builtins are read-only");
-		object.setOwnPropertyDescriptor(key, TSPropertyDescriptor.fromObject(descriptor));
+		object.setOwnPropertyDescriptor(key, TSPropertyDescriptor.fromObject(descriptor, object.getOwnPropertyDescriptor(key)));
 		return object;
 	}
 

@@ -30,6 +30,8 @@ import de.mkbauer.tinyscript.ts.NumberLiteral;
 import de.mkbauer.tinyscript.ts.ObjectInitializer;
 import de.mkbauer.tinyscript.ts.Pattern;
 import de.mkbauer.tinyscript.ts.PropertyAssignment;
+import de.mkbauer.tinyscript.interpreter.TSObject;
+import de.mkbauer.tinyscript.ts.PropertyName;
 import de.mkbauer.tinyscript.ts.ImportStatement;
 import de.mkbauer.tinyscript.ts.Reference;
 import de.mkbauer.tinyscript.ts.ReturnStatement;
@@ -154,6 +156,38 @@ public class TinyscriptValidator extends AbstractTinyscriptValidator {
 		return (container instanceof BinaryExpression assignment && isAssignment(assignment) && assignment.getLeft() == access)
 				|| (container instanceof ExpressionStatement statement && Operators.increment(statement) != null)
 				|| (container instanceof Unary unary && unary.getOp() == UnaryOperator.DELETE);
+	}
+
+	/**
+	 * __proto__ can be read, not written: an assignment (o.__proto__ = p, o["__proto__"] = p) or
+	 * a key of an object literal ({ __proto__: p }), which set the prototype in Javascript, is an
+	 * error; Object.create(proto) makes an object with a prototype. (Where only the run shows the
+	 * key, o[key] = p, it is a TypeError.)
+	 */
+	@Check
+	public void checkProtoIsNotWritten(BinaryExpression assignment) {
+		if (isAssignment(assignment) && assignment.getLeft() instanceof CallOrPropertyAccess access && isProtoAccess(access))
+			error(TSObject.NO_PROTO, TsPackage.Literals.BINARY_EXPRESSION__LEFT);
+	}
+
+	@Check
+	public void checkProtoIsNotWritten(PropertyAssignment property) {
+		PropertyName key = property.getKey();
+		if (key == null)
+			return;
+		String name = key.getName() != null ? key.getName() : key.getExpr() != null ? key.getExpr().getValue() : null;
+		if (TSObject.PROTO.equals(name))
+			error(TSObject.NO_PROTO, TsPackage.Literals.PROPERTY_ASSIGNMENT__KEY);
+	}
+
+	// o.__proto__ or o["__proto__"]
+	private static boolean isProtoAccess(CallOrPropertyAccess access) {
+		if (!(access.getSuffix() instanceof CallOrPropertyAccessSuffix suffix) || suffix.getCall() != null)
+			return false;
+		if (suffix.getProperty() instanceof DotPropertyAccessSuffix dot)
+			return dot.getKey() != null && TSObject.PROTO.equals(dot.getKey().getName());
+		return suffix.getProperty() instanceof ComputedPropertyAccessSuffix computed
+				&& computed.getKey() instanceof StringLiteral literal && TSObject.PROTO.equals(literal.getValue());
 	}
 
 	/**

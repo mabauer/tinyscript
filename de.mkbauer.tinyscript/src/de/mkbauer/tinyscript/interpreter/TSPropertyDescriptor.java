@@ -62,25 +62,36 @@ public class TSPropertyDescriptor {
 		this.value = value;
 	}
 
+	// In Javascript's order: value, writable, enumerable, configurable
 	public TSObject toObject(TinyscriptEngine engine) {
 		TSObject propertyDescObject = new TSObject(engine, engine.getDefaultPrototype());
-		propertyDescObject.put("writable", TSValue.of(isWritable()));
-		propertyDescObject.put("configurable", TSValue.of(isConfigurable()));
-		propertyDescObject.put("enumerable", TSValue.of(isEnumerable()));		
 		propertyDescObject.put("value", getValue());
+		propertyDescObject.put("writable", TSValue.of(isWritable()));
+		propertyDescObject.put("enumerable", TSValue.of(isEnumerable()));
+		propertyDescObject.put("configurable", TSValue.of(isConfigurable()));
 		return propertyDescObject;
 	}
-	
-	public static TSPropertyDescriptor fromObject(TSObject propertyDescObject) {
+
+	/**
+	 * The property that Object.defineProperty(o, key, descriptor) defines, where existing is the
+	 * own property o already has (or null). As in Javascript, an attribute left out of the
+	 * descriptor is false for a new property and stays as it is for an existing one. There are no
+	 * getters and setters (as in classes and object literals): get / set is a TypeError.
+	 */
+	public static TSPropertyDescriptor fromObject(TSObject propertyDescObject, TSPropertyDescriptor existing) {
+		if (propertyDescObject.contains("get") || propertyDescObject.contains("set"))
+			throw new TinyscriptTypeError("Object.defineProperty has no getters and setters (as classes and object literals): write a method");
 		TSPropertyDescriptor propertyDescriptor = new TSPropertyDescriptor();
-		if (propertyDescObject.contains("writable") && !propertyDescObject.get("writable").asBoolean()) 
-			propertyDescriptor.setWritable(false);
-		if (propertyDescObject.contains("configurable") && !propertyDescObject.get("configurable").asBoolean()) 
-			propertyDescriptor.setConfigurable(false);
-		if (propertyDescObject.contains("enumerable") && !propertyDescObject.get("enumerable").asBoolean()) 
-			propertyDescriptor.setEnumerable(false);
-		propertyDescriptor.setValue(propertyDescObject.get("value"));
+		propertyDescriptor.setWritable(attribute(propertyDescObject, "writable", existing != null && existing.isWritable()));
+		propertyDescriptor.setEnumerable(attribute(propertyDescObject, "enumerable", existing != null && existing.isEnumerable()));
+		propertyDescriptor.setConfigurable(attribute(propertyDescObject, "configurable", existing != null && existing.isConfigurable()));
+		propertyDescriptor.setValue(propertyDescObject.contains("value") ? propertyDescObject.get("value")
+				: existing != null ? existing.getValue() : TSValue.UNDEFINED);
 		return propertyDescriptor;
+	}
+
+	private static boolean attribute(TSObject propertyDescObject, String name, boolean otherwise) {
+		return propertyDescObject.contains(name) ? propertyDescObject.get(name).asBoolean() : otherwise;
 	}
 	
 	public String toString() {

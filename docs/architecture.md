@@ -288,8 +288,12 @@ prototype chain.
 setPrototype(TSObject proto)
 ```
 
-This stores the proto reference both in the `proto` field and as a regular
-`"__proto__"` property, so prototype inspection works from script code.
+This stores the proto reference in the `proto` field. `o.__proto__` reads it
+(`TSObject.get`, as Javascript's accessor on `Object.prototype` does; `null` at
+the end of the chain), but it is no own property, and a script cannot set it
+(`put` throws a `TypeError`; the validator reports `o.__proto__ = p` and
+`{ __proto__: p }`). Only `JSON.parse` makes an own property `"__proto__"`, as
+in Javascript.
 
 **Static utility methods on `TSObject`:** `stringify(value)` (string conversion
 for `print`, `+` with a string and `String(x)`), `toString(engine, value)` (the

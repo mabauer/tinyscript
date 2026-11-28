@@ -1,6 +1,7 @@
 package de.mkbauer.tinyscript.runtime.json;
 
 import de.mkbauer.tinyscript.interpreter.TSObject;
+import de.mkbauer.tinyscript.interpreter.TSPropertyDescriptor;
 import de.mkbauer.tinyscript.interpreter.TSValue;
 import de.mkbauer.tinyscript.interpreter.TinyscriptEngine;
 import de.mkbauer.tinyscript.interpreter.TinyscriptJsonError;
@@ -84,7 +85,12 @@ public class JsonObject extends TSObject {
 				String key = string();
 				skipWhitespace();
 				expect(':');
-				object.put(key, value(depth));
+				TSValue item = value(depth);
+				// As in Javascript, "__proto__" is a key like any other (put would refuse it)
+				if (key.equals(TSObject.PROTO) && !object.hasOwnProperty(key))
+					object.setOwnPropertyDescriptor(key, new TSPropertyDescriptor(item));
+				else
+					object.put(key, item);
 				skipWhitespace();
 				if (peek() == ',') {
 					pos++;

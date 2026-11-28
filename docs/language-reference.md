@@ -1269,7 +1269,10 @@ print(child.greet(), Object.getPrototypeOf(child) == base);   // Hello from chil
 ```
 
 `x instanceof C` checks whether `C.prototype` is in the prototype chain of `x`.
-`Object.getPrototypeOf(x)` gives the prototype; `x.__proto__` is the same.
+`Object.getPrototypeOf(x)` gives the prototype; `x.__proto__` is the same. The
+prototype of an object cannot be changed: `x.__proto__ = p` and
+`{ __proto__: p }` are errors (in Javascript they set it); make the object with
+`Object.create(p)`.
 
 Before `class`, objects of the same kind were made with a constructor function
 and methods assigned to its `prototype`; older code reads like this:
@@ -1509,7 +1512,7 @@ array or object is noticed at once.
 | `Object.fromEntries(pairs)`                  | New object from `[key, value]` pairs (an array of them or a `Map`)                |
 | `Object.assign(target, source, ...)`         | Copies the own enumerable properties of the sources to `target`; returns `target` |
 | `Object.getPrototypeOf(obj)`                 | Returns `obj`'s prototype                                                         |
-| `Object.defineProperty(obj, key, desc)`      | Define a property with a descriptor                                               |
+| `Object.defineProperty(obj, key, desc)`      | Define a property with a descriptor (see below)                                   |
 | `Object.getOwnPropertyDescriptor(obj, key)`  | Returns a property descriptor                                                     |
 | `Object.getOwnPropertyNames(obj)`            | Array of all own property names                                                   |
 | `obj.hasOwnProperty(key)`                    | `true` if `key` is an own (non-inherited) property                                |
@@ -1519,6 +1522,13 @@ These functions take only objects (arrays and functions are objects): a number,
 string, boolean, `null` or `undefined` is a `TypeError` (Javascript lists the
 indexes of a string, gives `Number.prototype` for a number and wraps it in an
 object for `Object(5)`). Keys are strings or numbers, a descriptor is an object.
+
+A descriptor of `Object.defineProperty` is an object with `value`, `writable`,
+`enumerable` and `configurable`. As in Javascript, an attribute left out is
+`false` for a new property (`Object.defineProperty(o, "id", { value: 7 })` makes
+a read-only property that `Object.keys` and `print` do not show) and stays as it
+is for an existing one. There are no getters and setters: `get` or `set` in a
+descriptor is a `TypeError`.
 
 ```
 const proto = { greet: function() { print("hi"); } };
@@ -1726,7 +1736,8 @@ reported as a `TinyscriptSyntaxError`:
 - **Other:** `throw` of anything but an `Error` object (`throw "oops"`), an
   array literal too short for its pattern (`const [a, b] = [1]`), a class
   without a method of an interface of the same file, `this.x = …` in a class
-  with a method `x`, `delete` of anything but a property.
+  with a method `x`, `delete` of anything but a property, writing `__proto__`
+  (`o.__proto__ = p`, `{ __proto__: p }`).
 
 The compiler only sees literals and operators. The same mistakes with variables,
 properties and results of calls (`s.splitt(",")` with a variable `s`, `a - b`
@@ -1883,7 +1894,10 @@ Classes and objects:
 
 - **Inheritance between classes** (`extends`, `super`), **`static`** members and
   field declarations in a class body
-- **Getter / setter properties** (`get`/`set` in object literals and classes)
+- **Getter / setter properties** (`get`/`set` in object literals and classes,
+  and in a descriptor of `Object.defineProperty`)
+- **Changing the prototype** of an object (`o.__proto__ = p`,
+  `{ __proto__: p }`, `Object.setPrototypeOf`): use `Object.create(p)`
 - **`valueOf`** — operators never convert objects
 - **`bind`** — wrap the call in an arrow function (`x => o.method(x)`)
 - **`Object.freeze`** — only the builtins and the exports of a module are
