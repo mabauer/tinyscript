@@ -2198,7 +2198,8 @@ class TinyscriptGenerator   {
 			if (ArgumentCounts.hasSpread(arguments))
 				return '''«mark(expr)»«f»(...__ts_spreadArgs(«f», [«FOR arg: arguments SEPARATOR ', '»«arg.generate»«ENDFOR»]))'''
 			val site = siteCounter++
-			return '''«mark(expr)»(__ts_sites[«site»] === «f» || __ts_site(«site», «f», «arguments.size»), «f»)«expr.suffix.generate»'''
+			// The call stays as it is, so that node names f in its errors (f is not a function)
+			return '''«mark(expr)»(__ts_sites[«site»] === «f» || __ts_site(«site», «f», «arguments.size»), «f»«expr.suffix.generate»)'''
 		}
 		if (expr.suffix instanceof CallSuffix && expr.expr instanceof NewExpression
 				&& needsArityCheck((expr.expr as NewExpression).expr, true)) {
@@ -2207,7 +2208,7 @@ class TinyscriptGenerator   {
 			if (ArgumentCounts.hasSpread(arguments))
 				return '''«mark(expr)»new «f»(...__ts_spreadArgs(«f», [«FOR arg: arguments SEPARATOR ', '»«arg.generate»«ENDFOR»]))'''
 			val site = siteCounter++
-			return '''«mark(expr)»new (__ts_sites[«site»] === «f» || __ts_site(«site», «f», «arguments.size»), «f»)«expr.suffix.generate»'''
+			return '''«mark(expr)»(__ts_sites[«site»] === «f» || __ts_site(«site», «f», «arguments.size»), new «f»«expr.suffix.generate»)'''
 		}
 		'''«mark(expr)»«expr.expr.generate»«IF (expr.suffix !== null)»«expr.suffix.generate»«ENDIF»'''
 	}

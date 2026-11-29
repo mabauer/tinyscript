@@ -1031,7 +1031,7 @@ most functions (those without defaults and rest parameter); the others carry the
 most they take in `f[__ts_max]`, set where they are made (function declarations
 at the start of their block, since they are hoisted); builtins carry both
 numbers (`__ts_min`, `__ts_max`, from the interpreter's builtins). A plain call
-`f(x)` becomes `(__ts_sites[3] === f || __ts_site(3, f, 1), f)(x)`, a method
+`f(x)` becomes `(__ts_sites[3] === f || __ts_site(3, f, 1), f(x))`, a method
 call `o.m(x)` `__ts_mc(o, o.m, "m", 1, 4).m(x)` (which also checks `o` as
 `__ts_r`). Reading `f.length` is slow in V8 (it is not inlined): checking it at
 every call took 1.5 times on a benchmark of method calls and callbacks; the

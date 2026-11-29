@@ -107,7 +107,7 @@ class GeneratorTest extends TinyscriptInterpreterTestHelper {
 			__ts_r(obj, "key1").key1;
 			__ts_r(__ts_r(obj, "key1").key1, "key2").key2;
 			__ts_r(obj, "key")["key"];
-			(__ts_sites[0] === obj || __ts_site(0, obj, 0), obj)();
+			(__ts_sites[0] === obj || __ts_site(0, obj, 0), obj());
 			__ts_mc(obj, obj.method, "method", 0, 1).method();
 		'''.toString, result)
 	}
