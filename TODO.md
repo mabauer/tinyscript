@@ -56,7 +56,14 @@ the `std:` modules, assignment as a statement, conditions only booleans, no
 silent failures in the prototype layer, template strings with names and paths,
 and `undefined` / `null` next to a string in `+` as a `TypeError`; formats in
 template strings as in Python (`${price:>10.2f}`); one rule for the number of
-arguments (2026-11-29, see below).
+arguments (2026-11-29): a call written in the script fits the parameters, too
+few and too many arguments are an error, before the run where the callee is
+known (also an imported one), otherwise a `TypeError` at the call; only
+callbacks of builtins get extra arguments, as in Javascript. There were four
+rules before (an error for known functions, ignored for methods and callbacks, a
+`TypeError` for builtins unless they are callbacks, too few always allowed); no
+call in the examples and tests (89 programs, 6771 lines) passed too few or too
+many arguments.
 
 The language review is done; what is left of it is below ("Open, not decided"
 and "Kept for now"). On the way, a migration of all string concatenations to
@@ -73,17 +80,6 @@ and objects.
 - **`System` is a global that Javascript does not have,** against the rule that
   additions go into modules: `System.args` and `currentTimeMillis` would fit a
   `std:` module.
-- **The number of arguments** (2026-11-29): there were four rules (a
-  compile-time error for known functions, ignored for methods and callbacks, a
-  `TypeError` for builtins unless they are callbacks, too few always allowed).
-  Measured on all examples and tests (89 programs, 6771 lines, 820 tests): no
-  call of a function of the script passed too few or too many arguments, except
-  4 test snippets that test it. The one rule: a call written in the script fits
-  the parameters; only callbacks of builtins get extra arguments, as in
-  Javascript. Done: too few and too many arguments are an error, before the run
-  where the callee is known (also an imported one, when the module is loaded),
-  otherwise a `TypeError` at the call, in both backends; builtins report a
-  missing argument as a `TypeError` in the same words.
 - **Doubles and unused parts:** `charAt` (used once) next to `s[i]` and `at`,
   `substring` (2) next to `slice` (27); three `reverse` with different meanings
   (in place, `toReversed`, `std:array`); `contains` / `includes` / `indexOf`,
