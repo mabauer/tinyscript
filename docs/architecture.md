@@ -919,15 +919,15 @@ serves as static files. Key components:
 | -------------------------------------------- | ------------------------------------------------------------------------------ |
 | `frontend/src/App.vue`                       | Root component — manages `code`, `result`, `executing` state; calls `/execute` |
 | `frontend/src/components/Toolbar.vue`        | Examples dropdown + Execute button                                             |
-| `frontend/src/components/Editor.vue`         | CodeMirror 6 editor; error-line decoration; Ctrl-Enter shortcut                |
+| `frontend/src/components/Editor.vue`         | CodeMirror 6 editor; error-line decoration; Ctrl-Enter runs, Tab indents       |
 | `frontend/src/components/tinyscript-lang.ts` | CM6 `StreamLanguage` tokenizer for Tinyscript syntax                           |
 | `frontend/src/components/Output.vue`         | Spinner, success/error alerts, formatted statistics                            |
 | `frontend/src/types.ts`                      | TypeScript interfaces: `ExecutionResult`, `Statistics`                         |
 | `frontend/public/*.tys`                      | 13 example scripts served as static files                                      |
 
-Frontend unit tests (Vitest) cover `Output`, `Toolbar`, and the
-`tinyscript-lang` tokenizer. They run as part of the Maven build before the
-Spring Boot tests.
+Frontend unit tests (Vitest) cover `Output`, `Toolbar`, the keys of the `Editor`
+and the `tinyscript-lang` tokenizer. They run as part of the Maven build before
+the Spring Boot tests.
 
 ### Eclipse Plugin
 

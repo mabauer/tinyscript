@@ -451,7 +451,7 @@ For iterative frontend work, run the Vite toolchain directly:
 cd de.mkbauer.tinyscript.webdemo/frontend
 
 npm install        # first time only
-npm run test       # Vitest unit tests (Output, Toolbar, tinyscript-lang)
+npm run test       # Vitest unit tests (Output, Toolbar, Editor, tinyscript-lang)
 npm run build      # rebuild → ../src/main/resources/public/
 ```
 
