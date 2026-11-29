@@ -39,11 +39,6 @@ public class TinyscriptWebController {
 	@Autowired
 	private TinyscriptCrossCompilingService tinyscriptCrossCompilingService;
 
-	@RequestMapping("/")
-	public String root() {
-		return "redirect:index.html";
-	}
-
 	@RequestMapping("/api/version")
 	@ResponseBody
 	public Map<String, String> version() {

@@ -16,6 +16,10 @@
 
 package de.mkbauer.tinyscript.webdemo;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -30,6 +34,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import de.mkbauer.tinyscript.webdemo.TinyscriptWebApplication;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Basic integration tests for service demo application.
@@ -107,6 +112,19 @@ public class TinyscriptWebApplicationTests {
 		@SuppressWarnings("unchecked")
 		Map<String, Object> body = entity.getBody();
 		assertFalse(0 == Integer.parseInt(body.get("errorCode").toString()));
+	}
+
+	/**
+	 * / serves index.html as the welcome page, without a redirect: behind traefik the app
+	 * sees plain http, and a redirect written as an absolute URL sent https visitors to http.
+	 */
+	@Test
+	public void testRootServesThePageWithoutARedirect() throws Exception {
+		HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+		HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/"))
+				.header("X-Forwarded-Proto", "https").build(), HttpResponse.BodyHandlers.ofString());
+		assertEquals(200, response.statusCode());
+		assertTrue(response.body().contains("<div id=\"app\">"), response.body());
 	}
 
 }
