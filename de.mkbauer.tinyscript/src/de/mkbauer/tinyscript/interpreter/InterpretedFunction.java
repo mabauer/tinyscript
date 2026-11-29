@@ -160,6 +160,16 @@ public class InterpretedFunction extends Function {
 		return getName();
 	}
 	
+	/**
+	 * A call written in the script with more arguments than the parameters (and no rest
+	 * parameter) is a TypeError; callbacks of builtins and call / apply are not checked.
+	 */
+	public void checkMaxArgs(int count, EObject call) {
+		int max = ArgumentCounts.max(ast);
+		if (max >= 0 && count > max)
+			throw new TinyscriptTypeError(ArgumentCounts.tooMany(describe(), max, count), call);
+	}
+
 	// The function in a message: its name (new P for a class), or "The function"
 	private String describe() {
 		String name = getName();

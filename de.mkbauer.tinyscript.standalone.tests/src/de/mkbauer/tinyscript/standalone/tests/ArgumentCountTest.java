@@ -15,12 +15,13 @@ import de.mkbauer.tinyscript.TinyscriptSyntaxError;
 import de.mkbauer.tinyscript.interpreter.TinyscriptTypeError;
 
 /**
- * Too few arguments (TODO.md, the number of arguments, 2026-11-29): a parameter without a
- * default that gets no argument is a TypeError, not undefined that fails later in the body (or
- * not at all). Before the run where the function is known (also an imported one), otherwise at
- * the call. A parameter that may be left out has a default (b = undefined). Callbacks of
- * builtins get their arguments as in Javascript (map: item, index, array), so a callback that
- * wants more fails too. Builtins report a missing argument as a TypeError in the same words.
+ * The number of arguments (TODO.md, 2026-11-29): a call written in the script fits the
+ * parameters. Too few (a parameter without a default that gets no argument) is a TypeError, not
+ * undefined that fails later in the body; too many too. Before the run where the function is
+ * known (also an imported one), otherwise at the call, in both backends. A parameter that may be
+ * left out has a default (b = undefined). Only callbacks of builtins get extra arguments, as in
+ * Javascript (map: item, index, array); a callback that wants more fails. Builtins report a
+ * missing argument as a TypeError in the same words.
  */
 public class ArgumentCountTest extends TinyscriptTranspilerTestBase {
 
@@ -64,13 +65,42 @@ public class ArgumentCountTest extends TinyscriptTranspilerTestBase {
                 typeError("function apply(f) { return f(1); }\nfunction add(a, b) { return a + b; }\nprint(apply(add));"));
         assertEquals("The function needs 2 arguments, not 1",
                 typeError("function apply(f) { return f(1); }\nprint(apply((a, b) => a));"));
-        // An arrow function as a property, called as a method: node checks arrow functions at
-        // plain calls (they have no arguments of their own), not at o.f() (a method written with
-        // function or the shorthand checks itself)
-        assertKnownGap(TinyscriptTypeError.class, "const o = { f: (a) => a };\nprint(o.f());");
+        // An arrow function as a property, called as a method
+        assertEquals("f needs 1 argument, not 0", typeError("const o = { f: (a) => a };\nprint(o.f());"));
+        assertEquals("f needs 1 argument, not 0", typeError("const o = { f: (a) => a };\nprint(o?.f());"));
         assertEquals("f needs 1 argument, not 0", typeError("const o = { f(a) { return a; } };\nconst g = o.f;\nprint(g());"));
         // Through call and apply
         assertSameFailure(TinyscriptTypeError.class, "function f(a) { return a; }\nconst g = f;\nprint(g.call(null));");
+    }
+
+    @Test
+    public void testTooManyAtTheCall() {
+        // A call written in the script fits the parameters, also of a method or a function value
+        assertEquals("len takes 1 argument, not 2",
+                typeError("class P { len(a) { return a; } }\nconst p = new P();\nprint(p.len(1, 2));"));
+        assertEquals("f takes no arguments, not 1", typeError("const o = { f() { return 1; } };\nprint(o.f(1));"));
+        assertEquals("f takes 1 argument, not 2", typeError("const o = { f: (a) => a };\nprint(o.f(1, 2));"));
+        assertEquals("g takes 1 argument, not 2", typeError("let g = (a) => a;\nprint(g(1, 2));"));
+        assertEquals("The function takes 1 argument, not 3",
+                typeError("function apply(f) { return f(1, 2, 3); }\nprint(apply((a) => a));"));
+        assertSameFailure(TinyscriptTypeError.class, "class P { m(a) { return this.n(a, a); } n(b) { return b; } }\nprint(new P().m(1));");
+        assertSameFailure(TinyscriptTypeError.class, "class P { constructor(x) { this.x = x; } }\nlet K = P;\nprint(new K(1, 2));");
+        assertSameFailure(TinyscriptTypeError.class, "const o = { f: (a) => a };\nconst k = \"f\";\nprint(o[k](1, 2));");
+        // With spread: the number of elements counts
+        assertSameFailure(TinyscriptTypeError.class, "let g = (a) => a;\nprint(g(...[1, 2]));");
+        assertSameFailure(TinyscriptTypeError.class, "const o = { f: (a) => a };\nprint(o.f(...[1, 2]));");
+        // Defaults and a rest parameter
+        String code = "let f = (a, b = 1) => a + b;\nlet r = (a, ...rest) => rest.length;\n"
+                + "const o = { m(a, b = 2) { return a * b; }, n(...xs) { return xs.length; } };\n"
+                + "class C { constructor(x = 0) { this.x = x; } add(a, b = 10) { return this.x + a + b; } }\nlet K = C;\n"
+                + "function later() { const h = g; return h(1, 2); }\nprint(later());\nfunction g(a, b = 5) { return a + b; }\n"
+                + "print(f(1), f(1, 2), r(1), r(1, 2, 3), o.m(1), o.m(1, 3), o.n(), o.n(1, 2, 3), new K().x, new K(1).add(1), new K(1).add(1, 1));";
+        assertSameOutput("3\n2 3 0 2 2 3 0 3 0 12 3\n", code);
+        assertSameFailure(TinyscriptTypeError.class, "let f = (a, b = 1) => a + b;\nprint(f(1, 2, 3));");
+        assertSameFailure(TinyscriptTypeError.class, "class C { add(a, b = 10) { return a + b; } }\nprint(new C().add(1, 2, 3));");
+        assertSameFailure(TinyscriptTypeError.class, "class C { constructor(x = 0) { this.x = x; } }\nlet K = C;\nprint(new K(1, 2));");
+        // Callbacks of builtins and call / apply get extra arguments, as in Javascript
+        assertSameOutput("[2, 4] 1\n", "function f(x) { return 2 * x; }\nprint([1, 2].map(f), f.call(null, 0.5, 9));");
     }
 
     @Test
@@ -96,6 +126,18 @@ public class ArgumentCountTest extends TinyscriptTranspilerTestBase {
         assertSameFailure(TinyscriptTypeError.class, "range(2).forEach((i, n, r, more) => print(i));");
         // Builtins as callbacks keep their optional arguments
         assertSameOutput("[1, 2] 12\n", "function apply(f) { return f(\"12\"); }\nprint([\"1\", \"2\"].map(Number), apply(parseInt));");
+    }
+
+    @Test
+    public void testTooManyForBuiltins() {
+        // Where the receiver is known only at run time (before: a TypeError only in the interpreter)
+        assertEquals("startsWith() takes at most 2 arguments, not 3", typeError("const s = \"abc\";\nprint(s.startsWith(\"a\", 0, 1));"));
+        assertSameFailure(TinyscriptTypeError.class, "const a = [1];\nprint(a.map((x) => x, {}));");
+        assertSameFailure(TinyscriptTypeError.class, "const m = new Map();\nprint(m.get(1, 2));");
+        assertSameFailure(TinyscriptTypeError.class, "let f = parseInt;\nprint(f(\"1\", 10, 3));");
+        // Optional and variadic arguments stay
+        assertSameOutput("bc true 3 [1, 2, 3] 1\n", "const s = \"abc\", a = [1];\na.push(2, 3);\n"
+                + "print(s.slice(1), s.startsWith(\"b\", 1), Math.max(1, 2, 3), a, Math.min(...a));");
     }
 
     @Test

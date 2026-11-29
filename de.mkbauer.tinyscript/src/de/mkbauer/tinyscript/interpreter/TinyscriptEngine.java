@@ -1625,6 +1625,10 @@ public class TinyscriptEngine {
 		currentContext.currentExpression = expr;
 		if (functionObject instanceof BuiltinFunction builtin)
 			builtin.checkMaxArgs(args.length, expr);
+		// (a class called without new is an error of its own)
+		else if (functionObject instanceof InterpretedFunction interpreted && !inStandardLibrary(expr)
+				&& (!(interpreted instanceof ClassObject) || isConstructorCall(expr)))
+			interpreted.checkMaxArgs(args.length, expr);
 		if (isConstructorCall(expr))
 			return construct(functionObject, args);
 		if (!isStandardLibraryFunction(functionObject) || inStandardLibrary(expr))

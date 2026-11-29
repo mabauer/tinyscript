@@ -56,10 +56,9 @@ public class BuiltinArgumentsTest extends TinyscriptTranspilerTestBase {
     // Too many arguments
     // =========================================================================
 
-    // A known gap of the generated code (TODO.md, phase 2): its builtins do not check the
-    // maximum, since callbacks get more arguments
+    // Both backends: the generated code checks the call (callbacks of builtins get more arguments)
     private void assertTooManyArguments(String expectedMessage, String code) {
-        assertEquals(expectedMessage, assertKnownGap(TinyscriptTypeError.class, code).getMessage());
+        assertEquals(expectedMessage, assertSameFailure(TinyscriptTypeError.class, code).getMessage());
     }
 
     private String onlyError(String code) {
@@ -99,11 +98,12 @@ public class BuiltinArgumentsTest extends TinyscriptTranspilerTestBase {
     }
 
     @Test
-    public void testUserFunctionsIgnoreExtraArguments() {
-        // As in Javascript, a function value (a callback, a method) ignores extra arguments; a
-        // call of a declared function with too many is rejected before the run (ErrorMessagesTest)
-        String code = "function f(x) { return x; } const g = f; print(g(1, 2, 3), [1].map(x => x * 2));";
-        assertSameOutput("1 [2]\n", code);
+    public void testExtraArgumentsOnlyForCallbacksOfBuiltins() {
+        // A call written in the script fits the parameters, also of a function value (before the
+        // run for a declared function, ErrorMessagesTest; ArgumentCountTest); a callback of a
+        // builtin gets (item, index, array) and uses what it needs
+        assertSameFailure(TinyscriptTypeError.class, "function f(x) { return x; } const g = f; print(g(1, 2, 3));");
+        assertSameOutput("[2]\n", "print([1].map(x => x * 2));");
     }
 
     // =========================================================================

@@ -911,12 +911,17 @@ function or class imported from a module (checked when the module is loaded,
 before anything runs; also `geo.area(1)` through `import * as geo`). Too many
 arguments are an error there too, unless there is a rest parameter.
 
-Elsewhere, too few arguments are a `TypeError` at the call: methods (`p.len()`),
-functions as values (a callback, a function in a `let`). Extra arguments are
-ignored there, as in Javascript, since callbacks often get more arguments than
-they use: `map` passes `(item, index, array)`, `reduce`
-`(accumulator, item, index, array)`, `sort` `(a, b)`. A callback may use fewer,
-but not need more (`[1].map((x, i, a, extra) => …)` is a `TypeError`).
+Elsewhere, too few or too many arguments are a `TypeError` at the call: methods
+(`p.len()`, `p.len(1, 2)`), functions as values (a callback, a function in a
+`let`), builtins whose receiver is known only at run time
+(`s.startsWith("a", 0, 1)`). With spread, the number of elements counts.
+
+Only the callbacks of builtins get more arguments than they may use, as in
+Javascript: `map` passes `(item, index, array)`, `reduce`
+`(accumulator, item, index, array)`, `sort` `(a, b)`, `Map`'s `forEach`
+`(value, key, map)`. A callback may use fewer, but not need more
+(`[1].map((x, i, a, extra) => …)` is a `TypeError`). `f.call(o, …)` and
+`f.apply(o, args)` pass their arguments as they are.
 
 ### Spread
 

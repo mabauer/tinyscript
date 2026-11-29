@@ -1020,19 +1020,26 @@ alone, up to 1.8 times (most days 1.0 to 1.3), while the interpreter stays 4 to
 the small helpers. The checked builtins cost 1.35 times in a microbenchmark of
 hot builtins and nothing measurable on AoC days.
 
-**Why are too few arguments for an arrow function checked at the call, not in
-its body?** A function written with `function` checks `arguments.length` at its
-start. An arrow function has no `arguments`, and its parameters cannot tell a
-missing argument from an explicit `undefined`. A rest parameter
-(`(...args) => …`) could, but it changes `f.length` and made creating closures
-up to 6 times slower in a microbenchmark (2026-11-29; with `f.length` set again,
-15 times). So the generated code checks `f.length` (the parameters before the
-first default) where a function known only at run time is called (`f(x)`:
-`(f.length > 1 && __ts_few(f, 1), f)(x)`; 1.3 times a trivial callback in a
-tight loop) and once per call in the builtins that call callbacks (`map`,
-`filter`, `sort`, `reduce`, `forEach` …); builtins (remembered while they are
-frozen) check their own arguments. Not checked: an arrow function as a property,
-called as a method (`o.f()` for `{ f: (a) => a }`, a known gap).
+**Why does the call check the number of arguments, not the function?** The rule
+is that a call written in the script fits the parameters, while callbacks of
+builtins get `(item, index, array)`. A function cannot tell the two apart, and
+an arrow function has no `arguments` (its parameters cannot tell a missing
+argument from an explicit `undefined`; a rest parameter `(...args) => …` could,
+but it changes `f.length` and made creating closures up to 6 times slower in a
+microbenchmark). So the call checks: `f.length` is the number of parameters of
+most functions (those without defaults and rest parameter); the others carry the
+most they take in `f[__ts_max]`, set where they are made (function declarations
+at the start of their block, since they are hoisted); builtins carry both
+numbers (`__ts_min`, `__ts_max`, from the interpreter's builtins). A plain call
+`f(x)` becomes `(__ts_sites[3] === f || __ts_site(3, f, 1), f)(x)`, a method
+call `o.m(x)` `__ts_mc(o, o.m, "m", 1, 4).m(x)` (which also checks `o` as
+`__ts_r`). Reading `f.length` is slow in V8 (it is not inlined): checking it at
+every call took 1.5 times on a benchmark of method calls and callbacks; the
+cache per call (`__ts_sites`: the function checked last) brings it back to the
+time without checks (2026-11-29), since most calls call the same function again.
+Functions written with `function` also check `arguments.length` at their start,
+and the builtins that call callbacks check `f.length` once per call (`map`,
+`filter`, `sort`, `reduce`, `forEach` …).
 
 **Why are most `std:` modules written in tinyscript?** `std:array` and
 `std:string` (`parse`, `words`, `integers`, …) are `.tys` files, so they run the

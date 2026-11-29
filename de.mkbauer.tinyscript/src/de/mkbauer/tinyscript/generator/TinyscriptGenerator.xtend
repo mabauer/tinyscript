@@ -55,6 +55,10 @@ import de.mkbauer.tinyscript.ts.ArrayInitializer
 import de.mkbauer.tinyscript.ts.ForStatement
 
 import com.google.inject.Inject
+import com.google.inject.Provider
+import org.eclipse.xtext.resource.XtextResourceSet
+import de.mkbauer.tinyscript.runtime.BuiltinSignatures
+import de.mkbauer.tinyscript.ts.Statement
 import de.mkbauer.tinyscript.ts.IterableForExpression
 import de.mkbauer.tinyscript.ts.ArrowFunction
 import de.mkbauer.tinyscript.ts.ArrowExpressionBody
@@ -82,6 +86,16 @@ class TinyscriptGenerator   {
 	
 	@Inject
 	TinyscriptQualifiedNameProvider nameProvider;
+
+	@Inject
+	Provider<XtextResourceSet> resourceSetProvider;
+
+	// The calls that check the number of arguments, numbered for their cache (__ts_sites)
+	int siteCounter
+
+	def BuiltinSignatures signatures() {
+		BuiltinSignatures.get([resourceSetProvider.get])
+	}
 	
 	// Checks of operators and conditions in the generated code, as the interpreter makes them, but
 	// only where the operator does not already guarantee the kind (smart, no type inference): a
@@ -790,21 +804,93 @@ class TinyscriptGenerator   {
 		function __ts_tooFew(count, required, name) {
 			throw new TypeError(name + " needs " + __ts_arguments(required) + ", not " + count);
 		}
-		// An arrow function has no arguments: the call of a function that is known only at run time
-		// (a callback, a function in a let) and the builtins that call callbacks check f.length
-		// (the parameters before the first default). Builtins check their own arguments
-		var __ts_builtins = new WeakSet();
+		function __ts_tooMany(count, max, name) {
+			throw new TypeError(name + " takes " + (max === 0 ? "no arguments" : __ts_arguments(max)) + ", not " + count);
+		}
+		// A call written in the script fits the parameters. An arrow function has no arguments, and
+		// a function must not check the most it takes itself (builtins call callbacks with more), so
+		// the call checks: f.length (the parameters before the first default) is the number of
+		// parameters of most functions; a function with defaults or a rest parameter has the most
+		// it takes in f[__ts_max] (Infinity), a builtin also the least in f[__ts_min] (from the
+		// interpreter's builtins). The fast path at the call is f.length === count
+		var __ts_min = Symbol("min"), __ts_max = Symbol("max");
+		function __ts_maxArgs(f, max) {
+			f[__ts_max] = max;
+			return f;
+		}
+		function __ts_arity(f, count) {
+			if (typeof f !== "function") {
+				return;
+			}
+			if (f[__ts_min] !== undefined) {
+				// A builtin: too few is its own check
+				const max = f[__ts_max];
+				if (count > max) {
+					throw new TypeError(f.name + "() takes " + (max === 0 ? "no arguments" : "at most " + __ts_arguments(max)) + ", not " + count);
+				}
+				return;
+			}
+			const required = f.length, max = f[__ts_max];
+			if (count < required) {
+				__ts_tooFew(count, required, f.name || "The function");
+			}
+			if (count > (max === undefined ? required : max)) {
+				__ts_tooMany(count, max === undefined ? required : max, f.name || "The function");
+			}
+		}
+		// Each call remembers the function it checked last (reading f.length is slow in V8, and most
+		// calls call the same function again): __ts_sites[site] === f is the fast path
+		var __ts_sites = [];
+		function __ts_site(site, f, count) {
+			if (typeof f === "function" && f.length !== count) {
+				__ts_arity(f, count);
+			}
+			__ts_sites[site] = f;
+			return true;
+		}
+		// o.m(…): checks o as __ts_r and the number of arguments of the method; returns o
+		function __ts_m(o, key, count, site) {
+			if (o == null) {
+				return o;
+			}
+			if (typeof o === "number" || typeof o === "boolean") {
+				__ts_primitiveProperty(o, key);
+			}
+			const f = o[key];
+			if (__ts_sites[site] !== f) {
+				__ts_site(site, f, count);
+			}
+			return o;
+		}
+		// The same, where o can be read twice: o.m is read at the call, where V8 keeps one inline
+		// cache per place (o[key] in a helper would see every shape and key)
+		function __ts_mc(o, f, key, count, site) {
+			if (typeof o === "number" || typeof o === "boolean") {
+				__ts_primitiveProperty(o, key);
+			}
+			if (__ts_sites[site] !== f) {
+				__ts_site(site, f, count);
+			}
+			return o;
+		}
+		// f(...items): the number of elements counts; returns the arguments
+		function __ts_spreadArgs(f, args) {
+			__ts_arity(f, args.length);
+			return args;
+		}
+		// A callback of a builtin may use fewer arguments than it gets, but not need more
+		function __ts_few(f, count) {
+			if (typeof f === "function" && f[__ts_min] === undefined && f.length > count) {
+				__ts_tooFew(count, f.length, f.name || "The function");
+			}
+		}
 		// The functions of a native module (std:fs, std:io) are builtins: they check their arguments
 		function __ts_nativeModule(exports) {
 			for (const key of Object.keys(exports)) {
-				__ts_builtins.add(exports[key]);
+				exports[key][__ts_min] = 0;
+				exports[key][__ts_max] = Infinity;
 			}
 			return Object.freeze(exports);
-		}
-		function __ts_few(f, count) {
-			if (typeof f === "function" && !__ts_builtins.has(f)) {
-				__ts_tooFew(count, f.length, f.name || "The function");
-			}
 		}
 		function __ts_integer(value, name) {
 			if (!__ts_isInteger(value)) {
@@ -1317,6 +1403,21 @@ class TinyscriptGenerator   {
 				enumerable: false, configurable: true
 			});
 			const readOnly = key => new TypeError("Cannot set '" + __ts_JsString(key) + "': builtins are read-only");
+			// The least and most arguments of the builtins, as in the interpreter
+			for (const [owner, key, min, max] of [
+				«FOR placed : signatures.placed SEPARATOR ','»
+					[«IF placed.owner === null»{ «placed.name» }«ELSE»«placed.owner»«ENDIF», "«placed.name»", «placed.signature.min», «IF placed.signature.max == BuiltinSignatures.Signature.VARIADIC»Infinity«ELSE»«placed.signature.max»«ENDIF»]
+				«ENDFOR»
+			]) {
+				let o = owner, descriptor;
+				while (o !== null && (descriptor = Reflect.getOwnPropertyDescriptor(o, key)) === undefined) {
+					o = Object.getPrototypeOf(o);
+				}
+				if (descriptor !== undefined && typeof descriptor.value === "function" && descriptor.value !== Function.prototype) {
+					descriptor.value[__ts_min] = min;
+					descriptor.value[__ts_max] = max;
+				}
+			}
 			for (const prototype of [Object.prototype, Function.prototype, Error.prototype, TypeError.prototype]) {
 				for (const key of Reflect.ownKeys(prototype)) {
 					const descriptor = Reflect.getOwnPropertyDescriptor(prototype, key);
@@ -1349,8 +1450,10 @@ class TinyscriptGenerator   {
 					continue;
 				}
 				seen.add(object);
-				if (typeof object === "function") {
-					__ts_builtins.add(object);
+				// (not Function.prototype: every function would inherit the marks)
+				if (typeof object === "function" && object !== Function.prototype && !Object.hasOwn(object, __ts_min)) {
+					object[__ts_min] = 0;
+					object[__ts_max] = Infinity;
 				}
 				for (const key of Reflect.ownKeys(object)) {
 					const descriptor = Reflect.getOwnPropertyDescriptor(object, key);
@@ -1375,6 +1478,7 @@ class TinyscriptGenerator   {
 	 */
 	def generate(Tinyscript script, boolean includeBuiltins, ModuleLoader loader) {
 		tempCounter = 0
+		siteCounter = 0
 		sources = new LinkedHashMap
 		modules = new LinkedHashMap
 		moduleVariables = new HashMap
@@ -1634,6 +1738,7 @@ class TinyscriptGenerator   {
 	'''
 			
 	def dispatch generate(Tinyscript script) '''
+		«hoistedMaxArgs(script.global.statements)»
 		«FOR stmt: script.global.statements»
 			«mark(stmt)»«stmt.generate»
 		«ENDFOR»
@@ -1646,6 +1751,7 @@ class TinyscriptGenerator   {
 	'''
 	
 	def dispatch generate(Block block) '''
+		«hoistedMaxArgs(block.statements)»
 		«FOR stmt: block.statements»
 			«mark(stmt)»«stmt.generate»
 		«ENDFOR»
@@ -1761,6 +1867,9 @@ class TinyscriptGenerator   {
 			«ENDFOR»
 		}
 		«cls.id.keepName»
+		«FOR method : cls.methods.filter[function.maxArgs !== null]»
+			__ts_maxArgs(«cls.id.generate»«IF TinyscriptModelUtil.propertyKey(method.name) != "constructor"».prototype["«TinyscriptModelUtil.propertyKey(method.name)»"]«ENDIF», «method.function.maxArgs»);
+		«ENDFOR»
 		«FOR reference : cls.interfaces»
 			__ts_implements(«cls.id.generate», "«cls.id.name»", «reference.generate», "«reference.id.name»");
 		«ENDFOR»
@@ -1775,6 +1884,12 @@ class TinyscriptGenerator   {
 
 	// A Javascript arrow function, so that this is the one of the surrounding function
 	def dispatch generate(ArrowFunction func) {
+		if (func.maxArgs !== null)
+			return '''__ts_maxArgs(«generateArrow(func)», «func.maxArgs»)'''
+		generateArrow(func)
+	}
+
+	def CharSequence generateArrow(ArrowFunction func) {
 		val body = func.block
 		if (body instanceof ArrowExpressionBody && !func.hasArrayPatternParameter)
 			'''(«func.generateParams») => («(body.statements.head as ExpressionStatement).expr.generate»)'''
@@ -1815,6 +1930,23 @@ class TinyscriptGenerator   {
 		'''
 	}
 
+	// The most arguments of a function with defaults or a rest parameter (f.length counts only the
+	// parameters before the first default), null for other functions
+	def String maxArgs(FunctionDefinition func) {
+		if (func.rest !== null)
+			return "Infinity"
+		if (ArgumentCounts.required(func) < func.params.size)
+			return String.valueOf(func.params.size)
+		null
+	}
+
+	// Function declarations are hoisted: their marks come first in the block
+	def CharSequence hoistedMaxArgs(List<Statement> statements) '''
+		«FOR declaration : statements.filter(FunctionDeclaration).filter[maxArgs !== null]»
+			__ts_maxArgs(«declaration.id.generate», «declaration.maxArgs»);
+		«ENDFOR»
+	'''
+
 	def boolean hasArrayPatternParameter(FunctionDefinition func) {
 		func.params.exists[it instanceof ArrayPattern]
 	}
@@ -1831,10 +1963,14 @@ class TinyscriptGenerator   {
 			«IF TinyscriptModelUtil.isMethodShorthand(func)»«ELSE»function «IF (func.id !== null)»«func.id.generate»«ENDIF»«ENDIF»(«func.generateParams») {
 				«func.arityCheck(TinyscriptModelUtil.functionName(func))»«func.parameterPrologue»«func.block.generate»
 			}'''
-		if (func.id !== null && getName(func.id) != func.id.name)
+		val named = if (func.id !== null && getName(func.id) != func.id.name)
 			'''Object.defineProperty(«code», "name", { value: "«func.id.name»" })'''
 		else
 			code
+		if (func.maxArgs !== null && !TinyscriptModelUtil.isMethodShorthand(func))
+			'''__ts_maxArgs(«named», «func.maxArgs»)'''
+		else
+			named
 	}
 		
 	def dispatch generate(ReturnStatement stmt) '''
@@ -2024,6 +2160,17 @@ class TinyscriptGenerator   {
 
 	// o.key and o[key] check o where it may be a number or boolean (see isCheckedRead)
 	def dispatch generate(CallOrPropertyAccess expr) {
+		if (isCheckedMethodCall(expr)) {
+			val suffix = expr.suffix as CallOrPropertyAccessSuffix
+			val arguments = suffix.call.arguments
+			val receiver = expr.expr.generate
+			if (ArgumentCounts.hasSpread(arguments))
+				return '''«mark(expr)»«receiver»«suffix.property.generate»(...__ts_spreadArgs(«receiver»«suffix.property.generate», [«FOR arg: arguments SEPARATOR ', '»«arg.generate»«ENDFOR»]))'''
+			val site = siteCounter++
+			if (expr.expr instanceof Reference)
+				return '''«mark(expr)»__ts_mc(«receiver», «receiver»«IF suffix.property instanceof DotPropertyAccessSuffix && (suffix.property as DotPropertyAccessSuffix).optional»?.«ELSEIF suffix.property instanceof DotPropertyAccessSuffix».«ENDIF»«IF suffix.property instanceof DotPropertyAccessSuffix»«(suffix.property as DotPropertyAccessSuffix).key.generate»«ELSE»«IF (suffix.property as ComputedPropertyAccessSuffix).optional»?.«ENDIF»[«propertyKey(suffix.property)»]«ENDIF», «propertyKey(suffix.property)», «arguments.size», «site»)«suffix.generate»'''
+			return '''«mark(expr)»__ts_m(«receiver», «propertyKey(suffix.property)», «arguments.size», «site»)«suffix.generate»'''
+		}
 		if (isCheckedRead(expr)) {
 			val suffix = expr.suffix as CallOrPropertyAccessSuffix
 			if (isSimpleKey(suffix.property))
@@ -2031,19 +2178,32 @@ class TinyscriptGenerator   {
 			if (suffix.call === null)
 				return '''«mark(expr)»__ts_get(«expr.expr.generate», «propertyKey(suffix.property)»)'''
 		}
-		if (expr.suffix instanceof CallSuffix && needsArityCheck(expr.expr, (expr.suffix as CallSuffix).arguments)) {
+		if (expr.suffix instanceof CallSuffix && needsArityCheck(expr.expr, false)) {
 			val f = expr.expr.generate
-			val count = (expr.suffix as CallSuffix).arguments.size
-			return '''«mark(expr)»(«f».length > «count» && __ts_few(«f», «count»), «f»)«expr.suffix.generate»'''
+			val arguments = (expr.suffix as CallSuffix).arguments
+			if (ArgumentCounts.hasSpread(arguments))
+				return '''«mark(expr)»«f»(...__ts_spreadArgs(«f», [«FOR arg: arguments SEPARATOR ', '»«arg.generate»«ENDFOR»]))'''
+			val site = siteCounter++
+			return '''«mark(expr)»(__ts_sites[«site»] === «f» || __ts_site(«site», «f», «arguments.size»), «f»)«expr.suffix.generate»'''
+		}
+		if (expr.suffix instanceof CallSuffix && expr.expr instanceof NewExpression
+				&& needsArityCheck((expr.expr as NewExpression).expr, true)) {
+			val f = (expr.expr as NewExpression).expr.generate
+			val arguments = (expr.suffix as CallSuffix).arguments
+			if (ArgumentCounts.hasSpread(arguments))
+				return '''«mark(expr)»new «f»(...__ts_spreadArgs(«f», [«FOR arg: arguments SEPARATOR ', '»«arg.generate»«ENDFOR»]))'''
+			val site = siteCounter++
+			return '''«mark(expr)»new (__ts_sites[«site»] === «f» || __ts_site(«site», «f», «arguments.size»), «f»)«expr.suffix.generate»'''
 		}
 		'''«mark(expr)»«expr.expr.generate»«IF (expr.suffix !== null)»«expr.suffix.generate»«ENDIF»'''
 	}
 
-	// f(x) where f is known only at run time (a parameter, a let, an imported or computed value):
-	// an arrow function cannot check its arguments itself. Not for builtins (they check theirs)
+	// f(x) or new F(x) where f is known only at run time (a parameter, a let, an imported or
+	// computed value): the call checks the number of arguments (__ts_arity). Not for builtins
+	// named as such (the checks before the run know them, and they check their own arguments)
 	// and functions whose parameters the checks before the run know
-	def boolean needsArityCheck(Expression callee, List<Expression> arguments) {
-		if (!(callee instanceof Reference) || ArgumentCounts.hasSpread(arguments))
+	def boolean needsArityCheck(Expression callee, boolean constructor) {
+		if (!(callee instanceof Reference))
 			return false
 		val reference = callee as Reference
 		if (reference.^this || reference.id === null || reference.id.eIsProxy)
@@ -2051,9 +2211,44 @@ class TinyscriptGenerator   {
 		val id = reference.id
 		if (id.eResource !== null && id.eResource.URI.toString == "__builtins.tys")
 			return false
-		if (id.eContainer instanceof ClassDeclaration && (id.eContainer as ClassDeclaration).id === id)
+		if (!constructor && id.eContainer instanceof ClassDeclaration && (id.eContainer as ClassDeclaration).id === id)
 			return false
-		ArgumentCounts.callee(id, false) === null
+		ArgumentCounts.callee(id, constructor) === null
+	}
+
+	// o.m(…) and o[key](…) with a simple key, o?.m(…) too: the number of arguments of the method
+	// (__ts_m, which also checks o as __ts_r does). Not where o is a literal (the checks before
+	// the run know its methods) and not in the callee of new (new a.b(…))
+	def boolean isCheckedMethodCall(CallOrPropertyAccess expr) {
+		if (!(expr.suffix instanceof CallOrPropertyAccessSuffix))
+			return false
+		val suffix = expr.suffix as CallOrPropertyAccessSuffix
+		if (suffix.call === null || !isSimpleKey(suffix.property))
+			return false
+		if (expr.eContainer instanceof NewExpression)
+			return false
+		val receiver = expr.expr
+		if (receiver instanceof ObjectInitializer || receiver instanceof ArrayInitializer || receiver instanceof StringLiteral
+				|| receiver instanceof NumberLiteral || receiver instanceof NewExpression)
+			return false
+		// Math.abs(x), JSON.parse(s): the checks before the run know the members of the builtins
+		if (receiver instanceof Reference && (receiver as Reference).id !== null && (receiver as Reference).id.eResource !== null
+				&& (receiver as Reference).id.eResource.URI.toString == "__builtins.tys")
+			return false
+		// Not inside an optional chain: a?.b.c() ends early when a is null
+		var Expression e = receiver
+		while (e instanceof CallOrPropertyAccess) {
+			val inner = e.suffix
+			if (inner instanceof CallOrPropertyAccessSuffix) {
+				val property = inner.property
+				if (property instanceof DotPropertyAccessSuffix && (property as DotPropertyAccessSuffix).optional
+						|| property instanceof ComputedPropertyAccessSuffix && (property as ComputedPropertyAccessSuffix).optional)
+					return false
+			}
+			e = e.expr
+		}
+		// With spread, o is evaluated twice
+		!ArgumentCounts.hasSpread(suffix.call.arguments) || receiver instanceof Reference
 	}
 	
 	def dispatch generate(CallOrPropertyAccessSuffix suffix) 
@@ -2090,6 +2285,10 @@ class TinyscriptGenerator   {
 	def dispatch generate(PropertyAssignment expr) {
 		if (expr.shorthand !== null)
 			'''«expr.shorthand.id.name»: «expr.shorthand.generate»'''
+		else if (expr.value instanceof FunctionDefinition && TinyscriptModelUtil.isMethodShorthand(expr.value as FunctionDefinition)
+				&& (expr.value as FunctionDefinition).maxArgs !== null)
+			// The method as a value of its own, to mark it: { f(a, b = 1) { … } }.f
+			'''«expr.key.generate»: __ts_maxArgs({ «expr.key.generate»«expr.value.generate» }«IF expr.key.name !== null».«expr.key.name»«ELSE»[«expr.key.expr.generate»]«ENDIF», «(expr.value as FunctionDefinition).maxArgs»)'''
 		else if (expr.value instanceof FunctionDefinition && TinyscriptModelUtil.isMethodShorthand(expr.value as FunctionDefinition))
 			'''«expr.key.generate»«expr.value.generate»'''
 		else

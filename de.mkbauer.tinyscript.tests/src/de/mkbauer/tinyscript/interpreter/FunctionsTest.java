@@ -80,9 +80,10 @@ public class FunctionsTest extends TinyscriptInterpreterTestHelper {
 	
 	@Test
 	public void testCallWithTooManyArgs() {
-		// The validator rejects f(2, 3, 4) for a declared f; a function as a value (e.g. a
-		// callback) ignores extra arguments, as in Javascript
-		executeScriptFromString("function f(a, b) { return a*b; }; const g = f; assert(g(2, 3, 4)==6);");
+		// The validator rejects f(2, 3, 4) for a declared f; a function as a value is checked at
+		// the call; a callback of a builtin gets (item, index, array), as in Javascript
+		assertThrows(TinyscriptTypeError.class, () -> executeScriptFromString("function f(a, b) { return a*b; }; const g = f; g(2, 3, 4);"));
+		executeScriptFromString("function f(a) { return 2 * a; }; assert([1].map(f)[0] == 2);");
 	}
 	
 	@Test
