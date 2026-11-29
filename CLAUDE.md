@@ -364,7 +364,11 @@ docker run -p 8080:8080 tinyscript-webdemo
 
 The deployed webdemo is monitored by checkmk via `GET /test` (runs a fixed
 sample script). Keep this endpoint;
-`TinyscriptWebApplicationTests.testHealthCheckEndpoint` guards it.
+`TinyscriptWebApplicationTests.testHealthCheckEndpoint` guards it. It runs
+behind traefik, which speaks plain http to the app: `/` serves `index.html` as
+the welcome page (no redirect, which would be written as an absolute `http://`
+URL), and `application.properties` sets `server.forward-headers-strategy=native`
+so that `X-Forwarded-Proto` counts.
 
 ## Releasing
 
