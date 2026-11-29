@@ -1,6 +1,7 @@
 package de.mkbauer.tinyscript.validation;
 
 import de.mkbauer.tinyscript.Operators;
+import de.mkbauer.tinyscript.ArgumentCounts;
 import de.mkbauer.tinyscript.TinyscriptModelUtil;
 import de.mkbauer.tinyscript.ts.ArrayInitializer;
 import de.mkbauer.tinyscript.ts.ArrowFunction;
@@ -657,10 +658,10 @@ public class TinyscriptValidator extends AbstractTinyscriptValidator {
 	}
 
 	/**
-	 * Too many arguments for a function or class whose parameters are known before the run: a
-	 * function declaration, a const with a function, new of a class of the same script. Like the
-	 * builtins, more arguments than parameters are an error; fewer are fine (undefined or the
-	 * default). Methods (p.len(1, 2)) cannot be checked: the type of p is known only at run time.
+	 * The number of arguments for a function or class whose parameters are known before the run: a
+	 * function declaration, a const with a function, new of a class of the same script (see
+	 * ArgumentCounts). Methods (p.len(1, 2)) are checked at the call: the type of p is known only
+	 * at run time.
 	 */
 	@Check
 	public void checkNumberOfArguments(CallOrPropertyAccess call) {
@@ -683,42 +684,12 @@ public class TinyscriptValidator extends AbstractTinyscriptValidator {
 				checkBuiltinArguments(id.getName(), signatures().function(id.getName()), arguments);
 			return;
 		}
-		FunctionDefinition function = knownFunction(id, constructor);
-		int max;
-		if (function != null) {
-			if (function.getRest() != null)
-				return;
-			max = function.getParams().size();
-		}
-		else if (constructor && id.eContainer() instanceof ClassDeclaration)
-			max = 0; // a class without a constructor
-		else
+		ArgumentCounts.Callee known = ArgumentCounts.callee(id, constructor);
+		if (known == null)
 			return;
-		if (arguments.size() > max) {
-			String name = (constructor ? "new " : "") + id.getName();
-			error(name + " takes " + (max == 0 ? "no arguments" : max == 1 ? "1 argument" : max + " arguments")
-					+ ", not " + arguments.size(), null);
-		}
-	}
-
-	// The function that a name stands for, if it cannot change: a function declaration, a const
-	// with a function expression or arrow function, or (after new) the constructor of a class
-	private static FunctionDefinition knownFunction(Identifier id, boolean constructor) {
-		EObject container = id.eContainer();
-		if (container instanceof FunctionDeclaration declaration && declaration.getId() == id)
-			return declaration;
-		if (container instanceof ClassDeclaration declaration && declaration.getId() == id) {
-			if (!constructor)
-				return null;
-			return declaration.getMethods().stream()
-					.filter(m -> "constructor".equals(TinyscriptModelUtil.propertyKey(m.getName())))
-					.map(ClassMethod::getFunction).findFirst().orElse(null);
-		}
-		if (container instanceof BinaryExpression declaration && declaration.getLeft() == id
-				&& declaration.getRight() instanceof FunctionDefinition function && !(function instanceof FunctionDeclaration)
-				&& declaration.eContainer() instanceof VariableStatement statement && isConstantDeclaration(statement.getKind()))
-			return function;
-		return null;
+		String message = ArgumentCounts.check((constructor ? "new " : "") + id.getName(), known.function(), arguments.size());
+		if (message != null)
+			error(message, null);
 	}
 
 	/**
@@ -1012,7 +983,7 @@ public class TinyscriptValidator extends AbstractTinyscriptValidator {
 			Identifier id = reference.getId();
 			if (!constructor && id.eContainer() instanceof ClassDeclaration declaration && declaration.getId() == id)
 				error(id.getName() + " is a class: use new " + id.getName() + "(…)", null);
-			else if (constructor && knownFunction(id, false) instanceof ArrowFunction)
+			else if (constructor && ArgumentCounts.callee(id, false) instanceof ArgumentCounts.Callee known && known.function() instanceof ArrowFunction)
 				error("'new' needs a class or a constructor function, not an arrow function", null);
 			else if (constructor && isBuiltin(id) && signatures().function(id.getName()) instanceof BuiltinSignatures.Signature signature
 					&& !signature.constructor())

@@ -36,7 +36,7 @@ public class ParameterPatternTest extends TinyscriptTranspilerTestBase {
     public void testPatternParametersAreStrictLikeOtherPatterns() {
         assertSameFailure(TinyscriptTypeError.class, "function f([a, b]) { return a; } f([1]);");
         assertSameFailure(TinyscriptTypeError.class, "function f({ a }) { return a; } f(null);");
-        assertSameFailure(TinyscriptTypeError.class, "function f([a]) { return a; } f();");
+        assertSameFailure(TinyscriptTypeError.class, "function f([a]) { return a; } f(undefined);");
     }
 
     @Test

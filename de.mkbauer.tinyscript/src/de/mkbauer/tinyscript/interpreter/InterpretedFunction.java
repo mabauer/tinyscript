@@ -3,6 +3,7 @@ package de.mkbauer.tinyscript.interpreter;
 
 import org.eclipse.emf.ecore.EObject;
 
+import de.mkbauer.tinyscript.ArgumentCounts;
 import de.mkbauer.tinyscript.TinyscriptRuntimeException;
 import de.mkbauer.tinyscript.runtime.array.ArrayConstructor;
 import de.mkbauer.tinyscript.runtime.array.ArrayObject;
@@ -65,6 +66,11 @@ public class InterpretedFunction extends Function {
 		Block block = getBlock();
 		if (block == null) 
 			return TSValue.UNDEFINED;
+
+		// A parameter without a default needs an argument (args is null for internal calls)
+		if (args != null && args.length < getLength())
+			throw new TinyscriptTypeError(ArgumentCounts.tooFew(describe(), getLength(), args.length),
+					engine.getCurrentContext().currentExpression);
 			
 		// Create a new execution context
 		ExecutionContext currentContext = engine.enterNewExecutionContext(getStackName(), outerContext);
@@ -154,6 +160,14 @@ public class InterpretedFunction extends Function {
 		return getName();
 	}
 	
+	// The function in a message: its name (new P for a class), or "The function"
+	private String describe() {
+		String name = getName();
+		if (name.isEmpty())
+			return "The function";
+		return this instanceof ClassObject ? "new " + name : name;
+	}
+
 	@Override
 	public boolean isConstructor() {
 		return !isArrowFunction() && !isMethod();

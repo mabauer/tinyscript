@@ -265,10 +265,18 @@ syntax. After editing, regenerate with `GenerateTinyscript.mwe2`.
   every other place an `ArrowFunctionOrConditional`; compound assignments `+=` …
   `>>=` and `cond ? a : b` as in JavaScript
 - Arrow functions use `=>` syntax
-- Too many arguments are a compile-time error where the callee is known (a
-  function declaration, a `const` with a function, `new` of a class of the same
-  file); methods and callbacks ignore extra arguments. Function declarations
-  cannot be assigned; in a class, `this.x = …` must not hide a method `x`
+- A parameter without a default needs an argument (one that may be left out gets
+  a default, `b = undefined`): too few or too many arguments are a compile-time
+  error where the callee is known (a function declaration, a `const` with a
+  function, `new` of a class of the same file; an imported function or class
+  when the module is loaded, `ArgumentCounts`), otherwise too few are a
+  `TypeError` at the call (`InterpretedFunction.apply`; in the generated code
+  `arguments.length` in functions written with `function`, and `f.length` at
+  calls of functions known only at run time and in the builtins that call
+  callbacks, `__ts_few`, since arrow functions have no `arguments`); methods and
+  callbacks ignore extra arguments (callbacks get `(item, index, array)` as in
+  Javascript). Function declarations cannot be assigned; in a class,
+  `this.x = …` must not hide a method `x`
 - Default parameters (`function f(a, step = 1)`) as in Javascript (used for a
   missing argument or `undefined`, evaluated at each call), but only at the end
   of the parameters and only for names, not patterns

@@ -87,7 +87,9 @@ public class FunctionsTest extends TinyscriptInterpreterTestHelper {
 	
 	@Test
 	public void testCallWithTooFewArgs() {
-		TSValue result = executeScriptFromString("function f(a, b) { return b; }; f(2);");	
+		// A parameter without a default needs an argument; one with a default may be left out
+		assertThrows(TinyscriptTypeError.class, () -> executeScriptFromString("function f(a, b) { return b; }; let g = f; g(2);"));
+		TSValue result = executeScriptFromString("function f(a, b = undefined) { return b; }; f(2);");
 		assertEquals(TSValue.UNDEFINED, result);
 	}
 	

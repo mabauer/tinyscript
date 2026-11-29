@@ -196,11 +196,13 @@ of primitive datatypes in Javascript is a mine-field on its own.
   `NaN`, and so is `"name: " + o.name` when `name` is missing (`undefined` or
   `null` next to a string: use `??` or `String(x)`). Convert explicitly with
   `Number(s)`, `parseInt(s)` or `String(x)`; unlike Javascript, `Number("")` is
-  `NaN`, not `0`. `valueOf` is not supported. Kept on purpose: missing arguments
-  of your own functions are `undefined`, and reading a missing property gives
-  `undefined`. Too many arguments are an error before the run where the called
-  function is known (`f(1, 2, 3)` for a declared `f(a, b)`, `new Point(…)`);
-  callbacks and methods ignore extra arguments, as in Javascript.
+  `NaN`, not `0`. `valueOf` is not supported. A parameter without a default
+  needs an argument (`area(2)` for `area(w, h)` is an error, not `h` as
+  `undefined`); too few or too many arguments are an error before the run where
+  the called function is known (`f(1, 2, 3)` for a declared `f(a, b)`,
+  `new Point(…)`, an imported function), otherwise too few at the call;
+  callbacks and methods ignore extra arguments, as in Javascript. Kept on
+  purpose: reading a missing property gives `undefined`.
 - **Globals vs. modules:** what is a standard global in Javascript and needs no
   privileges stays global (`Math`, `Object`, `print`, …); modules are for
   additions Javascript does not have (`std:array`) and for privileged things

@@ -2,6 +2,8 @@ package de.mkbauer.tinyscript.interpreter;
 
 import org.eclipse.emf.ecore.EObject;
 
+import de.mkbauer.tinyscript.ArgumentCounts;
+
 
 public class BuiltinFunction extends Function {
 
@@ -18,10 +20,12 @@ public class BuiltinFunction extends Function {
 		implementation = null;
 	}
 	
+	/** Too few arguments are a TypeError, in the words of the checks before the run */
 	public void checkArgs(TSValue[] args) {
-		if (args.length < getMinArgs()) {
-			throw new TinyscriptArgumentError("Builtin function " + getName() + " requires at least " + getMinArgs() + " arguments.",
-					engine.getCurrentContext().currentExpression);
+		int min = getMinArgs();
+		if (args.length < min) {
+			throw new TinyscriptTypeError(getName() + "() needs " + (min == maxArgs ? "" : "at least ")
+					+ ArgumentCounts.arguments(min) + ", not " + args.length, engine.getCurrentContext().currentExpression);
 		}
 	}
 	

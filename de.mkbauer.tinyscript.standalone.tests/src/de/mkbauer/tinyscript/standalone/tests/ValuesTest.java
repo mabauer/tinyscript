@@ -158,7 +158,7 @@ public class ValuesTest extends TinyscriptTranspilerTestBase {
     public void testUndefinedLiteral() {
         String code = "let x; const o = { undefined: 1 };\n"
                 + "print(x == undefined, undefined == null, undefined != 0, typeof undefined, o.missing == undefined);\n"
-                + "function f(a) { if (a == undefined) { return undefined; } return a; }\n"
+                + "function f(a = undefined) { if (a == undefined) { return undefined; } return a; }\n"
                 + "print(f(), f(undefined), f(2), [undefined, null], undefined ?? \"default\", (2.5).toFixed(undefined), o.undefined);\n"
                 + "print(`x${o.missing}`, String(undefined));";
         assertSameOutput("true true true undefined true\n"

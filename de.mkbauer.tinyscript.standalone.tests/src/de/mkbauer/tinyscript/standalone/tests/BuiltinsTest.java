@@ -10,7 +10,6 @@ import java.io.OutputStream;
 import org.junit.jupiter.api.Test;
 
 import de.mkbauer.tinyscript.TinyscriptRuntimeException;
-import de.mkbauer.tinyscript.interpreter.TinyscriptArgumentError;
 import de.mkbauer.tinyscript.interpreter.TinyscriptTypeError;
 
 /**
@@ -137,7 +136,7 @@ public class BuiltinsTest extends TinyscriptTranspilerTestBase {
         assertSameFailure(TinyscriptTypeError.class, "[1].at(1.5);");
         assertSameFailure(TinyscriptTypeError.class, "[1].at(\"0\");");
         assertSameFailure(TinyscriptTypeError.class, "\"a\".at(0.5);");
-        assertSameFailure(TinyscriptArgumentError.class, "const a = [1];\na.at();");
+        assertSameFailure(TinyscriptTypeError.class, "const a = [1];\na.at();");
     }
 
     @Test
@@ -149,8 +148,8 @@ public class BuiltinsTest extends TinyscriptTranspilerTestBase {
     @Test
     public void testBuiltinCalledWithTooFewArgumentsIsAnArgumentError() {
         // Where the function is only known at run time ([1].push() is an error before the run)
-        assertSameFailure(TinyscriptArgumentError.class, "const a = [1];\na.push();");
-        assertSameFailure(TinyscriptArgumentError.class, "const sqrt = Math.sqrt;\nsqrt();");
+        assertSameFailure(TinyscriptTypeError.class, "const a = [1];\na.push();");
+        assertSameFailure(TinyscriptTypeError.class, "const sqrt = Math.sqrt;\nsqrt();");
     }
 
     // =========================================================================
