@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, watch, ref } from 'vue'
 import { EditorView, keymap } from '@codemirror/view'
-import { EditorState, StateEffect, StateField } from '@codemirror/state'
+import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet } from '@codemirror/view'
-import { defaultKeymap } from '@codemirror/commands'
+import { indentWithTab } from '@codemirror/commands'
 import { basicSetup } from 'codemirror'
 import { tinyscriptLanguage } from './tinyscript-lang'
 
@@ -51,7 +51,8 @@ const editorTheme = EditorView.theme({
 })
 
 // --- Ctrl-Enter keymap ---
-const executeKeymap = keymap.of([
+// Before basicSetup's Mod-Enter (a blank line; Mod is Ctrl except on the Mac)
+const executeKeymap = Prec.highest(keymap.of([
   {
     key: 'Ctrl-Enter',
     run: () => {
@@ -59,7 +60,7 @@ const executeKeymap = keymap.of([
       return true
     },
   },
-])
+]))
 
 function createEditorState(content: string): EditorState {
   return EditorState.create({
@@ -70,7 +71,8 @@ function createEditorState(content: string): EditorState {
       errorLineField,
       editorTheme,
       executeKeymap,
-      keymap.of(defaultKeymap),
+      // Tab indents (Shift-Tab back); Esc, then Tab leaves the editor
+      keymap.of([indentWithTab]),
       EditorView.updateListener.of(update => {
         if (update.docChanged) {
           emit('update:modelValue', update.state.doc.toString())
