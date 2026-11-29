@@ -818,13 +818,29 @@ class TinyscriptGenerator   {
 			f[__ts_max] = max;
 			return f;
 		}
+		// A builtin: the least and most arguments; for one that is not extensible (in some node
+		// versions) in a WeakMap, which only the slow path reads
+		var __ts_sealedBuiltins = new WeakMap();
+		function __ts_markBuiltin(f, min, max) {
+			if (Object.isExtensible(f)) {
+				f[__ts_min] = min;
+				f[__ts_max] = max;
+			}
+			else {
+				__ts_sealedBuiltins.set(f, [min, max]);
+			}
+		}
+		function __ts_builtinMin(f) {
+			const min = f[__ts_min];
+			return min !== undefined ? min : __ts_sealedBuiltins.has(f) ? __ts_sealedBuiltins.get(f)[0] : undefined;
+		}
 		function __ts_arity(f, count) {
 			if (typeof f !== "function") {
 				return;
 			}
-			if (f[__ts_min] !== undefined) {
+			if (__ts_builtinMin(f) !== undefined) {
 				// A builtin: too few is its own check
-				const max = f[__ts_max];
+				const max = f[__ts_min] !== undefined ? f[__ts_max] : __ts_sealedBuiltins.get(f)[1];
 				if (count > max) {
 					throw new TypeError(f.name + "() takes " + (max === 0 ? "no arguments" : "at most " + __ts_arguments(max)) + ", not " + count);
 				}
@@ -880,15 +896,14 @@ class TinyscriptGenerator   {
 		}
 		// A callback of a builtin may use fewer arguments than it gets, but not need more
 		function __ts_few(f, count) {
-			if (typeof f === "function" && f[__ts_min] === undefined && f.length > count) {
+			if (typeof f === "function" && f.length > count && __ts_builtinMin(f) === undefined) {
 				__ts_tooFew(count, f.length, f.name || "The function");
 			}
 		}
 		// The functions of a native module (std:fs, std:io) are builtins: they check their arguments
 		function __ts_nativeModule(exports) {
 			for (const key of Object.keys(exports)) {
-				exports[key][__ts_min] = 0;
-				exports[key][__ts_max] = Infinity;
+				__ts_markBuiltin(exports[key], 0, Infinity);
 			}
 			return Object.freeze(exports);
 		}
@@ -1414,8 +1429,7 @@ class TinyscriptGenerator   {
 					o = Object.getPrototypeOf(o);
 				}
 				if (descriptor !== undefined && typeof descriptor.value === "function" && descriptor.value !== Function.prototype) {
-					descriptor.value[__ts_min] = min;
-					descriptor.value[__ts_max] = max;
+					__ts_markBuiltin(descriptor.value, min, max);
 				}
 			}
 			for (const prototype of [Object.prototype, Function.prototype, Error.prototype, TypeError.prototype]) {
@@ -1451,9 +1465,9 @@ class TinyscriptGenerator   {
 				}
 				seen.add(object);
 				// (not Function.prototype: every function would inherit the marks)
-				if (typeof object === "function" && object !== Function.prototype && !Object.hasOwn(object, __ts_min)) {
-					object[__ts_min] = 0;
-					object[__ts_max] = Infinity;
+				if (typeof object === "function" && object !== Function.prototype && !Object.hasOwn(object, __ts_min)
+						&& !__ts_sealedBuiltins.has(object)) {
+					__ts_markBuiltin(object, 0, Infinity);
 				}
 				for (const key of Reflect.ownKeys(object)) {
 					const descriptor = Reflect.getOwnPropertyDescriptor(object, key);
