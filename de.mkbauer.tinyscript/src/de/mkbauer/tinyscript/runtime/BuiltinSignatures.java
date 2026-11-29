@@ -1,8 +1,10 @@
 package de.mkbauer.tinyscript.runtime;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -42,26 +44,42 @@ public final class BuiltinSignatures {
 		}
 	}
 
+	/**
+	 * A builtin function where Javascript has it: owner is the name of a global (Math) or its
+	 * prototype (String.prototype), null for a global function (parseInt).
+	 */
+	public record Placed(String owner, String name, Signature signature) {
+	}
+
 	/** The kinds of literals whose methods are known: "number", "string", "array". */
 	public static final String NUMBER = "number", STRING = "string", ARRAY = "array";
 
 	private final Map<String, Signature> functions;
 	private final Map<String, Members> globals;
 	private final Map<String, Members> literals;
+	private final List<Placed> placed;
 
 	private static volatile BuiltinSignatures instance;
 
 	private BuiltinSignatures(TinyscriptEngine engine) {
 		Map<String, Signature> functions = new HashMap<>();
 		Map<String, Members> globals = new HashMap<>();
+		List<Placed> placed = new ArrayList<>();
 		TSObject global = engine.getGlobalContext().getGlobalObject();
 		for (String name : global.getOwnPropertyNames()) {
 			TSValue value = global.get(name);
-			if (value instanceof BuiltinFunction function)
+			if (value instanceof BuiltinFunction function) {
 				functions.put(name, signature(function));
-			if (value instanceof TSObject object)
+				placed.add(new Placed(null, name, signature(function)));
+			}
+			if (value instanceof TSObject object) {
 				globals.put(name, members(object));
+				place(name, object, placed);
+				if (object.get("prototype") instanceof TSObject prototype)
+					place(name + ".prototype", prototype, placed);
+			}
 		}
+		this.placed = Collections.unmodifiableList(placed);
 		Map<String, Members> literals = new HashMap<>();
 		// A number has only the methods of Number.prototype (toFixed, toString), see TinyscriptEngine
 		Map<String, Signature> numberMethods = new LinkedHashMap<>(members((TSObject) ((TSObject) global.get("Number")).get("prototype"), true).members());
@@ -104,6 +122,20 @@ public final class BuiltinSignatures {
 	/** The members of a literal of the kind {@link #NUMBER}, {@link #STRING} or {@link #ARRAY}. */
 	public Members literal(String kind) {
 		return literals.get(kind);
+	}
+
+	/** Every builtin function with its place (for the generated Javascript) */
+	public List<Placed> placed() {
+		return placed;
+	}
+
+	// The own builtin functions of object (not constructor: the global itself; not prototype:
+	// Function.prototype is a function, and every function inherits from it)
+	private static void place(String owner, TSObject object, List<Placed> placed) {
+		for (String name : object.getOwnPropertyNames()) {
+			if (!"constructor".equals(name) && !"prototype".equals(name) && object.get(name) instanceof BuiltinFunction function)
+				placed.add(new Placed(owner, name, signature(function)));
+		}
 	}
 
 	private static Members withLength(Members members) {

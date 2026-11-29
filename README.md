@@ -200,9 +200,10 @@ of primitive datatypes in Javascript is a mine-field on its own.
   needs an argument (`area(2)` for `area(w, h)` is an error, not `h` as
   `undefined`); too few or too many arguments are an error before the run where
   the called function is known (`f(1, 2, 3)` for a declared `f(a, b)`,
-  `new Point(…)`, an imported function), otherwise too few at the call;
-  callbacks and methods ignore extra arguments, as in Javascript. Kept on
-  purpose: reading a missing property gives `undefined`.
+  `new Point(…)`, an imported function), otherwise at the call; only callbacks
+  of builtins get extra arguments, as in Javascript (`map` passes
+  `(item, index, array)`). Kept on purpose: reading a missing property gives
+  `undefined`.
 - **Globals vs. modules:** what is a standard global in Javascript and needs no
   privileges stays global (`Math`, `Object`, `print`, …); modules are for
   additions Javascript does not have (`std:array`) and for privileged things

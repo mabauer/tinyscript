@@ -70,8 +70,20 @@ public final class ArgumentCounts {
 			return null;
 		int max = function != null ? function.getParams().size() : 0;
 		if (count > max)
-			return name + " takes " + (max == 0 ? "no arguments" : arguments(max)) + ", not " + count;
+			return tooMany(name, max, count);
 		return null;
+	}
+
+	/** The message for too many arguments: area takes 2 arguments, not 3 */
+	public static String tooMany(String name, int max, int count) {
+		return name + " takes " + (max == 0 ? "no arguments" : arguments(max)) + ", not " + count;
+	}
+
+	/** The most arguments {@code function} takes (null: a class without a constructor), -1 for any number */
+	public static int max(FunctionDefinition function) {
+		if (function == null)
+			return 0;
+		return function.getRest() != null ? -1 : function.getParams().size();
 	}
 
 	/** A callee whose parameters are known before the run; function is null for a class without a constructor */

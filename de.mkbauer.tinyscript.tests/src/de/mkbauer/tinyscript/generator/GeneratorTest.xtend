@@ -100,14 +100,15 @@ class GeneratorTest extends TinyscriptInterpreterTestHelper {
 			obj.method();
 		''')
 		// __ts_r checks the receiver (a number or boolean has no properties) and returns it; a call
-		// of a function known only at run time checks the number of arguments (__ts_few)
+		// of a function known only at run time checks the number of arguments, with a cache per
+		// call (__ts_sites); a method call checks both (__ts_mc)
 		assertEquals('''
 			let obj;
 			__ts_r(obj, "key1").key1;
 			__ts_r(__ts_r(obj, "key1").key1, "key2").key2;
 			__ts_r(obj, "key")["key"];
-			(obj.length > 0 && __ts_few(obj, 0), obj)();
-			__ts_r(obj, "method").method();
+			(__ts_sites[0] === obj || __ts_site(0, obj, 0), obj());
+			__ts_mc(obj, obj.method, "method", 0, 1).method();
 		'''.toString, result)
 	}
 	
