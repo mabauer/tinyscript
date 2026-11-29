@@ -186,8 +186,9 @@ public class ErrorMessagesTest extends TinyscriptTranspilerTestBase {
                 firstError("class Point { constructor(x, y) { this.x = x; this.y = y; } }\nconst p = new Point(1, 2, 3);"));
         assertEquals("new Empty takes no arguments, not 1", firstError("class Empty { }\nconst e = new Empty(1);"));
         assertEquals("new P takes 1 argument, not 2", firstError("function P(x) { this.x = x; }\nconst p = new P(1, 2);"));
-        // Defaults count as parameters; fewer arguments, a rest parameter, spread and methods are fine
-        assertEquals(List.of(), reportedErrors("function f(a, b = 1) { return a; }\nf(1, 2); f(1); f();\n"
+        // Defaults count as parameters and may be left out; a rest parameter, spread and methods are
+        // fine (too few arguments: ArgumentCountTest)
+        assertEquals(List.of(), reportedErrors("function f(a, b = 1) { return a; }\nf(1, 2); f(1);\n"
                 + "function r(a, ...rest) { return a; }\nr(1, 2, 3);\n"
                 + "const xs = [1, 2, 3]; f(...xs);\n"
                 + "class C { m(a) { return a; } }\nnew C().m(1, 2);\n"

@@ -433,8 +433,9 @@ private boolean isArrowFunction;
 4. Set `currentContext.thisRef = self` (or `outerContext.thisRef` for arrow
    functions)
 5. Set `currentContext.functionContext = true`
-6. Bind the parameters (names or patterns; missing arguments are `undefined`);
-   collect rest args into an `ArrayObject`
+6. Bind the parameters (names or patterns; too few arguments for the parameters
+   before the first default are a `TypeError`, checked before the context is
+   entered); collect rest args into an `ArrayObject`
 7. Hoist nested function declarations via `engine.getLexicalEnvironment(block)`
 8. Execute `engine.caseBlock(block)`; catch `TSReturnValue` for explicit returns
 9. `engine.leaveExecutionContext()` in `finally` — always restores previous
@@ -578,8 +579,10 @@ Violations become error markers (red squiggles). The checks cover:
 - targets and operands: what can be assigned or incremented, `delete` operands,
   `??` not mixed with `&&` / `||`, operands of `&&` / `||` that can never be
   conditions, patterns, shorthand properties;
-- calls: too many arguments where the callee is known before the run (a function
-  declaration, a `const` with a function, `new` of a class); function
+- calls: too few or too many arguments where the callee is known before the run
+  (a function declaration, a `const` with a function, `new` of a class;
+  `ArgumentCounts`, which also checks the calls of imported functions and
+  classes when the interpreter or the generator loads a module); function
   declarations cannot be assigned, so that this stays sound;
 - builtins (where the receiver is a builtin or a literal): unknown members
   (`Math.sqr`, `Math.PIE`, `"a".splitt()`, with a suggestion), calls of members
@@ -1016,6 +1019,20 @@ alone, up to 1.8 times (most days 1.0 to 1.3), while the interpreter stays 4 to
 57 times slower. Writing the checks inline gained nothing measurable: V8 inlines
 the small helpers. The checked builtins cost 1.35 times in a microbenchmark of
 hot builtins and nothing measurable on AoC days.
+
+**Why are too few arguments for an arrow function checked at the call, not in
+its body?** A function written with `function` checks `arguments.length` at its
+start. An arrow function has no `arguments`, and its parameters cannot tell a
+missing argument from an explicit `undefined`. A rest parameter
+(`(...args) => …`) could, but it changes `f.length` and made creating closures
+up to 6 times slower in a microbenchmark (2026-11-29; with `f.length` set again,
+15 times). So the generated code checks `f.length` (the parameters before the
+first default) where a function known only at run time is called (`f(x)`:
+`(f.length > 1 && __ts_few(f, 1), f)(x)`; 1.3 times a trivial callback in a
+tight loop) and once per call in the builtins that call callbacks (`map`,
+`filter`, `sort`, `reduce`, `forEach` …); builtins (remembered while they are
+frozen) check their own arguments. Not checked: an arrow function as a property,
+called as a method (`o.f()` for `{ f: (a) => a }`, a known gap).
 
 **Why are most `std:` modules written in tinyscript?** `std:array` and
 `std:string` (`parse`, `words`, `integers`, …) are `.tys` files, so they run the

@@ -897,14 +897,26 @@ object.method(arg)
 object["method"](arg)
 ```
 
-Missing arguments are `undefined` (or get their default). Too many arguments are
-an error before the script runs where the called function is known: a function
-declaration, a `const` with a function (`const f = (x) => …`), and `new` of a
-class or constructor function of the same file (`new Point(1, 2, 3)`: "new Point
-takes 2 arguments, not 3"); not with a rest parameter. Elsewhere, extra
-arguments are ignored, as in Javascript: methods (`p.len(1, 2)`; the type of `p`
-is known only at run time) and functions as values, e.g. callbacks, which often
-get more arguments than they use (`map` passes `(item, index, array)`).
+A parameter without a default needs an argument: too few arguments are an error,
+not `undefined` that fails later in the body (`area(2)` for
+`function area(w, h)`: "area needs 2 arguments, not 1"). A parameter that may be
+left out gets a default (`b = undefined` if there is no better one). An explicit
+`undefined` is an argument (`f(1, undefined)`).
+
+Where the called function is known, the number of arguments is checked before
+the script runs: a function declaration, a `const` with a function
+(`const f = (x) => …`), `new` of a class or constructor function of the same
+file (`new Point(1, 2, 3)`: "new Point takes 2 arguments, not 3"), and a
+function or class imported from a module (checked when the module is loaded,
+before anything runs; also `geo.area(1)` through `import * as geo`). Too many
+arguments are an error there too, unless there is a rest parameter.
+
+Elsewhere, too few arguments are a `TypeError` at the call: methods (`p.len()`),
+functions as values (a callback, a function in a `let`). Extra arguments are
+ignored there, as in Javascript, since callbacks often get more arguments than
+they use: `map` passes `(item, index, array)`, `reduce`
+`(accumulator, item, index, array)`, `sort` `(a, b)`. A callback may use fewer,
+but not need more (`[1].map((x, i, a, extra) => …)` is a `TypeError`).
 
 ### Spread
 
@@ -1771,10 +1783,10 @@ reported as a `TinyscriptSyntaxError`:
   literal that does not exist (`"a,b".splitt(",")`), a call of something that is
   no function (`Math.PI()`) and the wrong number of arguments (`Math.sqrt()`,
   `parseInt("1", 10, 2)`, `"a".repeat()`).
-- **Calls and `new`:** too many arguments for a function that is known (see
-  [Calling functions](#calling-functions)), a class called without `new`, `new`
-  of an arrow function or of a builtin that is no constructor
-  (`new Math.sqrt(4)`).
+- **Calls and `new`:** too few or too many arguments for a function that is
+  known, also an imported one (see [Calling functions](#calling-functions)), a
+  class called without `new`, `new` of an arrow function or of a builtin that is
+  no constructor (`new Math.sqrt(4)`).
 - **Other:** `throw` of anything but an `Error` object (`throw "oops"`), an
   array literal too short for its pattern (`const [a, b] = [1]`), a class
   without a method of an interface of the same file, `this.x = …` in a class

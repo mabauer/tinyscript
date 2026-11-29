@@ -99,13 +99,14 @@ class GeneratorTest extends TinyscriptInterpreterTestHelper {
 			obj();
 			obj.method();
 		''')
-		// __ts_r checks the receiver (a number or boolean has no properties) and returns it
+		// __ts_r checks the receiver (a number or boolean has no properties) and returns it; a call
+		// of a function known only at run time checks the number of arguments (__ts_few)
 		assertEquals('''
 			let obj;
 			__ts_r(obj, "key1").key1;
 			__ts_r(__ts_r(obj, "key1").key1, "key2").key2;
 			__ts_r(obj, "key")["key"];
-			obj();
+			(obj.length > 0 && __ts_few(obj, 0), obj)();
 			__ts_r(obj, "method").method();
 		'''.toString, result)
 	}
@@ -119,6 +120,7 @@ class GeneratorTest extends TinyscriptInterpreterTestHelper {
 		''')
 		assertEquals('''
 			function f(p1, p2) {
+				if (arguments.length < 2) __ts_tooFew(arguments.length, 2, "f");
 				return __ts_mul(p1, p2);
 			}
 			
@@ -136,6 +138,7 @@ class GeneratorTest extends TinyscriptInterpreterTestHelper {
 		assertEquals('''
 			let f;
 			f = function (p1, p2) {
+				if (arguments.length < 2) __ts_tooFew(arguments.length, 2, "f");
 				return __ts_mul(p1, p2);
 			};
 		'''.toString, result)	
@@ -152,6 +155,7 @@ class GeneratorTest extends TinyscriptInterpreterTestHelper {
 		assertEquals('''
 			let f;
 			f = function name(p1, p2) {
+				if (arguments.length < 2) __ts_tooFew(arguments.length, 2, "name");
 				return __ts_mul(p1, p2);
 			};
 		'''.toString, result)	

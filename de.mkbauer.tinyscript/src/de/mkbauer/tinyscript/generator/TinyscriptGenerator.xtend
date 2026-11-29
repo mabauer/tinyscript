@@ -6,6 +6,7 @@ import de.mkbauer.tinyscript.ts.VariableStatement
 import de.mkbauer.tinyscript.ts.BinaryExpression
 import de.mkbauer.tinyscript.ts.BinaryOperator
 import de.mkbauer.tinyscript.ts.UnaryOperator
+import de.mkbauer.tinyscript.ArgumentCounts
 import de.mkbauer.tinyscript.Operators
 import de.mkbauer.tinyscript.ts.Identifier
 import de.mkbauer.tinyscript.ts.Reference
@@ -68,6 +69,7 @@ import de.mkbauer.tinyscript.ts.ImportStatement
 import java.util.ArrayDeque
 import java.util.HashMap
 import java.util.LinkedHashMap
+import java.util.List
 import org.eclipse.emf.common.util.URI
 import org.eclipse.emf.ecore.EObject
 import org.eclipse.emf.ecore.resource.Resource
@@ -539,6 +541,7 @@ class TinyscriptGenerator   {
 				keys() { return Array.from(super.keys()); }
 				values() { return Array.from(super.values()); }
 				entries() { return Array.from(super.entries()); }
+				forEach(f) { if (typeof f === "function" && f.length > 3) { __ts_few(f, 3); } return super.forEach(...arguments); }
 			};
 		})(globalThis.Map, Object.preventExtensions);
 		var Set = (function (JsSet, preventExtensions) {
@@ -548,6 +551,7 @@ class TinyscriptGenerator   {
 				has(value) { if (arguments.length < 1) { __ts_atLeast(0, 1, "has"); } return super.has(value); }
 				delete(value) { if (arguments.length < 1) { __ts_atLeast(0, 1, "delete"); } return super.delete(value); }
 				values() { return Array.from(super.values()); }
+				forEach(f) { if (typeof f === "function" && f.length > 3) { __ts_few(f, 3); } return super.forEach(...arguments); }
 			};
 		})(globalThis.Set, Object.preventExtensions);
 		(function () {
@@ -582,9 +586,15 @@ class TinyscriptGenerator   {
 				return Array.from(this);
 			}
 			map(f) {
+				if (typeof f === "function" && f.length > 3) {
+					__ts_few(f, 3);
+				}
 				return Array.from(this).map((value, index) => f(value, index, this));
 			}
 			forEach(f) {
+				if (typeof f === "function" && f.length > 3) {
+					__ts_few(f, 3);
+				}
 				let index = 0;
 				for (const value of this) {
 					f(value, index++, this);
@@ -769,7 +779,31 @@ class TinyscriptGenerator   {
 		}
 		function __ts_atLeast(count, min, name) {
 			if (count < min) {
-				throw new TypeError("Builtin function " + name + " requires at least " + min + " arguments.");
+				throw new TypeError(name + "() needs at least " + __ts_arguments(min) + ", not " + count);
+			}
+		}
+		function __ts_arguments(count) {
+			return count === 1 ? "1 argument" : count + " arguments";
+		}
+		// Like the interpreter: a parameter without a default needs an argument. A function written
+		// with function (also a method or constructor) checks arguments.length itself
+		function __ts_tooFew(count, required, name) {
+			throw new TypeError(name + " needs " + __ts_arguments(required) + ", not " + count);
+		}
+		// An arrow function has no arguments: the call of a function that is known only at run time
+		// (a callback, a function in a let) and the builtins that call callbacks check f.length
+		// (the parameters before the first default). Builtins check their own arguments
+		var __ts_builtins = new WeakSet();
+		// The functions of a native module (std:fs, std:io) are builtins: they check their arguments
+		function __ts_nativeModule(exports) {
+			for (const key of Object.keys(exports)) {
+				__ts_builtins.add(exports[key]);
+			}
+			return Object.freeze(exports);
+		}
+		function __ts_few(f, count) {
+			if (typeof f === "function" && !__ts_builtins.has(f)) {
+				__ts_tooFew(count, f.length, f.name || "The function");
 			}
 		}
 		function __ts_integer(value, name) {
@@ -866,8 +900,22 @@ class TinyscriptGenerator   {
 					if (typeof f !== "function") {
 						throw new TypeError("«name»() needs a function, not " + __ts_type(f));
 					}
+					if (f.length > 3) {
+						__ts_few(f, 3);
+					}
 					return «name».call(this, (item, index, array) => __ts_callback("«name»", f(item, index, array)));
 				} }.«name»);
+			«ENDFOR»
+			// A callback gets (item, index, array), reduce's (accumulator, item, index, array): it may
+			// use fewer, but not need more
+			«FOR entry : #[#["map", "3"], #["forEach", "3"], #["flatMap", "3"], #["reduce", "4"]]»
+				const «entry.get(0)» = A.«entry.get(0)»;
+				__ts_replace(A, "«entry.get(0)»", { «entry.get(0)»(f) {
+					if (typeof f === "function" && f.length > «entry.get(1)») {
+						__ts_few(f, «entry.get(1)»);
+					}
+					return «entry.get(0)».apply(this, arguments);
+				} }.«entry.get(0)»);
 			«ENDFOR»
 			__ts_replace(A, "join", { join(separator) {
 				__ts_thisArray(this, "join");
@@ -889,6 +937,9 @@ class TinyscriptGenerator   {
 				}
 				if (typeof compare !== "function") {
 					throw new TypeError("sort() needs a function, not " + __ts_type(compare));
+				}
+				if (compare.length > 2) {
+					__ts_few(compare, 2);
 				}
 				return sort.call(this, (a, b) => {
 					const result = compare(a, b);
@@ -1298,6 +1349,9 @@ class TinyscriptGenerator   {
 					continue;
 				}
 				seen.add(object);
+				if (typeof object === "function") {
+					__ts_builtins.add(object);
+				}
 				for (const key of Reflect.ownKeys(object)) {
 					const descriptor = Reflect.getOwnPropertyDescriptor(object, key);
 					pending.push(descriptor.value, descriptor.get, descriptor.set);
@@ -1416,6 +1470,9 @@ class TinyscriptGenerator   {
 					if (!exported.contains(name.name))
 						throw new TinyscriptReferenceError(Modules.displayName(uri) + " does not export \"" + name.name + "\"")
 				}
+				// The calls of imported functions and classes fit their parameters, as in the interpreter
+				if (modules.get(uri) !== null)
+					ArgumentCounts.checkImportedCalls(importStatement, modules.get(uri))
 				importedModules.put(importStatement, uri)
 			}
 			catch (TinyscriptRuntimeException e) {
@@ -1481,7 +1538,7 @@ class TinyscriptGenerator   {
 					}
 					function read(path) { return io("Cannot read file", path, function () { return nodefs.readFileSync(path, "utf8"); }); }
 					function write(path, text) { io("Cannot write file", path, function () { nodefs.writeFileSync(path, text, "utf8"); }); }
-					return Object.freeze({
+					return __ts_nativeModule({
 						exists(path) { return nodefs.existsSync(path); },
 						readFile(path) { return read(path); },
 						readLines(path) {
@@ -1542,7 +1599,7 @@ class TinyscriptGenerator   {
 							else { pending = Buffer.concat([pending, chunk.subarray(0, count)]); }
 						}
 					}
-					return Object.freeze({
+					return __ts_nativeModule({
 						readLine(prompt) {
 							if (prompt !== undefined && typeof prompt !== "string") {
 								throw new TypeError("io.readLine: prompt must be a string, not " + typeof prompt);
@@ -1687,7 +1744,7 @@ class TinyscriptGenerator   {
 	
 	def dispatch generate(FunctionDeclaration func) '''
 		function «IF (func.id !== null)»«func.id.generate»«ENDIF»(«func.generateParams») {
-			«func.parameterPrologue»«func.block.generate»
+			«func.arityCheck(func.id.name)»«func.parameterPrologue»«func.block.generate»
 		}
 		«func.id.keepName»
 		
@@ -1699,7 +1756,7 @@ class TinyscriptGenerator   {
 		class «cls.id.generate» {
 			«FOR method : cls.methods»
 				«method.name.generate»(«method.function.generateParams») {
-					«method.function.parameterPrologue»«method.function.block.generate»
+					«method.function.arityCheck(if (TinyscriptModelUtil.propertyKey(method.name) == "constructor") "new " + cls.id.name else TinyscriptModelUtil.functionName(method.function))»«method.function.parameterPrologue»«method.function.block.generate»
 				}
 			«ENDFOR»
 		}
@@ -1748,6 +1805,16 @@ class TinyscriptGenerator   {
 			param.generate
 	}
 
+	// A function written with function (or a method) checks that the parameters without a default
+	// get arguments, as in the interpreter; arrow functions are checked at the call (__ts_few)
+	def CharSequence arityCheck(FunctionDefinition func, String name) {
+		val required = ArgumentCounts.required(func)
+		if (required == 0)
+			return ''
+		'''if (arguments.length < «required») __ts_tooFew(arguments.length, «required», "«IF name === null || name.empty»The function«ELSE»«name»«ENDIF»");
+		'''
+	}
+
 	def boolean hasArrayPatternParameter(FunctionDefinition func) {
 		func.params.exists[it instanceof ArrayPattern]
 	}
@@ -1762,7 +1829,7 @@ class TinyscriptGenerator   {
 	def dispatch generate(FunctionDefinition func) {
 		val code = '''
 			«IF TinyscriptModelUtil.isMethodShorthand(func)»«ELSE»function «IF (func.id !== null)»«func.id.generate»«ENDIF»«ENDIF»(«func.generateParams») {
-				«func.parameterPrologue»«func.block.generate»
+				«func.arityCheck(TinyscriptModelUtil.functionName(func))»«func.parameterPrologue»«func.block.generate»
 			}'''
 		if (func.id !== null && getName(func.id) != func.id.name)
 			'''Object.defineProperty(«code», "name", { value: "«func.id.name»" })'''
@@ -1964,7 +2031,29 @@ class TinyscriptGenerator   {
 			if (suffix.call === null)
 				return '''«mark(expr)»__ts_get(«expr.expr.generate», «propertyKey(suffix.property)»)'''
 		}
+		if (expr.suffix instanceof CallSuffix && needsArityCheck(expr.expr, (expr.suffix as CallSuffix).arguments)) {
+			val f = expr.expr.generate
+			val count = (expr.suffix as CallSuffix).arguments.size
+			return '''«mark(expr)»(«f».length > «count» && __ts_few(«f», «count»), «f»)«expr.suffix.generate»'''
+		}
 		'''«mark(expr)»«expr.expr.generate»«IF (expr.suffix !== null)»«expr.suffix.generate»«ENDIF»'''
+	}
+
+	// f(x) where f is known only at run time (a parameter, a let, an imported or computed value):
+	// an arrow function cannot check its arguments itself. Not for builtins (they check theirs)
+	// and functions whose parameters the checks before the run know
+	def boolean needsArityCheck(Expression callee, List<Expression> arguments) {
+		if (!(callee instanceof Reference) || ArgumentCounts.hasSpread(arguments))
+			return false
+		val reference = callee as Reference
+		if (reference.^this || reference.id === null || reference.id.eIsProxy)
+			return false
+		val id = reference.id
+		if (id.eResource !== null && id.eResource.URI.toString == "__builtins.tys")
+			return false
+		if (id.eContainer instanceof ClassDeclaration && (id.eContainer as ClassDeclaration).id === id)
+			return false
+		ArgumentCounts.callee(id, false) === null
 	}
 	
 	def dispatch generate(CallOrPropertyAccessSuffix suffix) 

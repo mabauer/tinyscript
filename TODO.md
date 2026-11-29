@@ -55,7 +55,8 @@ REPL (jar of 2026-11-24).
 the `std:` modules, assignment as a statement, conditions only booleans, no
 silent failures in the prototype layer, template strings with names and paths,
 and `undefined` / `null` next to a string in `+` as a `TypeError`; formats in
-template strings as in Python (`${price:>10.2f}`).
+template strings as in Python (`${price:>10.2f}`); too few arguments as an error
+(2026-11-29, see below).
 
 The language review is done; what is left of it is below ("Open, not decided"
 and "Kept for now"). On the way, a migration of all string concatenations to
@@ -65,19 +66,25 @@ and objects.
 
 **Open, not decided:**
 
-- **Other places where `undefined` hides a mistake:** too few arguments for a
-  function that is known (`area(2)` for `function area(w, h)` fails only in the
-  body; too many are a compile-time error already, and default parameters say
-  which ones may be left out); objects of a class stay open (`p.xx = 5` adds a
-  field, although the constructor is meant to be the one place for fields;
-  sealing them after the constructor works in node too); `a[5] = 2` on an array
-  of length 1 fills the gap with `undefined`.
+- **Other places where `undefined` hides a mistake:** objects of a class stay
+  open (`p.xx = 5` adds a field, although the constructor is meant to be the one
+  place for fields; sealing them after the constructor works in node too);
+  `a[5] = 2` on an array of length 1 fills the gap with `undefined`.
 - **`System` is a global that Javascript does not have,** against the rule that
   additions go into modules: `System.args` and `currentTimeMillis` would fit a
   `std:` module.
-- **Four rules for the number of arguments:** a compile-time error for known
-  functions, ignored for methods and callbacks, a `TypeError` for builtins
-  unless they are callbacks, and too few are always allowed.
+- **The number of arguments** (2026-11-29): there were four rules (a
+  compile-time error for known functions, ignored for methods and callbacks, a
+  `TypeError` for builtins unless they are callbacks, too few always allowed).
+  Measured on all examples and tests (89 programs, 6771 lines, 820 tests): no
+  call of a function of the script passed too few or too many arguments, except
+  4 test snippets that test it. The one rule: a call written in the script fits
+  the parameters; only callbacks of builtins get extra arguments, as in
+  Javascript. Done: too few arguments (a parameter without a default) are an
+  error, before the run where the callee is known (also an imported one, when
+  the module is loaded), otherwise a `TypeError` at the call; builtins report a
+  missing argument as a `TypeError` in the same words. Next: too many arguments
+  at run time (phase 2.2).
 - **Doubles and unused parts:** `charAt` (used once) next to `s[i]` and `at`,
   `substring` (2) next to `slice` (27); three `reverse` with different meanings
   (in place, `toReversed`, `std:array`); `contains` / `includes` / `indexOf`,
@@ -118,8 +125,9 @@ experimental) as a second backend of equal rank next to the interpreter; what
 in strict mode and checks builtins, operators and conditions as the interpreter
 does; many mistakes are errors before the run, for both backends; errors show
 the tinyscript line (source maps). 275 error tests require both backends to fail
-alike; 8 still go on in node (`assertKnownGap`): 4 properties (`a.x = 5` on an
-array and others, see phase 2.1), 4 builtins with too many arguments. Of the
+alike; 9 still go on in node (`assertKnownGap`): 4 properties (`a.x = 5` on an
+array and others, see phase 2.1), 4 builtins with too many arguments, an arrow
+function as a property called as a method with too few (phase 2.2). Of the
 messages, 161 differ (157 only in the text, 4 `TypeError` against `RangeError`;
 `target/backend-differences.txt`). Phase 1 is done (2026-11-25): every test runs
 in both backends (only the sandbox stays with the interpreter);
@@ -141,12 +149,19 @@ phase 3 then makes it stricter and faster.
       times in loops that update fields (measured 2026-11-25); `delete n.x` of a
       number; `let { a } = 42`. With the kinds of phase 3, the check is needed
       only where `o` may be an array.
-   2. **Too many arguments for a builtin** where the receiver is only known at
-      run time (`s.startsWith("a", 0, 1)`, `a.map(f, {})`,
-      `new Map().get(1, 2)`): a `TypeError` in the interpreter, ignored in node
-      (4 known gaps). The checked builtins of the prelude do not check the
-      maximum, since builtins as callbacks get more arguments (`.map(Number)`);
-      a check at the call site of the generated code would tell the two apart.
+   2. **Too many arguments at run time** (decided 2026-11-29, the rule of the
+      language review): a call written in the script with more arguments than
+      the parameters (no rest parameter) is a `TypeError`, also for methods and
+      functions as values; callbacks of builtins keep getting
+      `(item, index, array)`. Today a `TypeError` only for builtins in the
+      interpreter, ignored in node (4 known gaps: `s.startsWith("a", 0, 1)`,
+      `a.map(f, {})`, `new Map().get(1, 2)`): the checked builtins of the
+      prelude do not check the maximum, since builtins as callbacks get more
+      arguments (`.map(Number)`). A check at the call site of the generated code
+      tells the two apart; measure its cost on method calls first (too few is
+      checked at plain calls already: 1.3 times a trivial callback in a tight
+      loop). It would also close the gap of too few arguments for an arrow
+      function as a property called as a method (`o.f()`).
    3. **`Math.exp` and the other functions of `StrictMath` to the last bit:**
       `Math.exp(1)` is `2.7182818284590455` in the interpreter, `Math.E` in node
       (a known difference of the builtin matrix). Port `exp` (and where needed
@@ -256,12 +271,6 @@ functions about 0.35 µs.
   patterns came): `{ ...point }` is no longer a `Point`, and which properties
   are copied is a question of its own; `Object.assign({}, o)` does it, and AoC
   never needed it.
-- **Checking the number of arguments at run time** (2026-11-23, when the
-  validator started to reject too many arguments for known functions and
-  classes): callbacks often get more arguments than they use (`map` passes
-  `(item, index, array)`, and the script's own higher-order functions do the
-  same), and nothing tells a callback call from a direct one. Methods stay
-  unchecked; assigning to a method on an object (`p.len = 5`) stays allowed.
 - **Statements and operators:** `switch`, labels, `do … while`, `**` (`Math.pow`
   and `1 << n` do it, and it brings its own precedence rules). The messages say
   what to write instead.

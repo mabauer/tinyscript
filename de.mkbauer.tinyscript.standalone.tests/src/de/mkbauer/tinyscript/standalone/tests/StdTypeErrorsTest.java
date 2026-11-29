@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import de.mkbauer.tinyscript.TinyscriptSyntaxError;
 import de.mkbauer.tinyscript.interpreter.TinyscriptTypeError;
 
 /**
@@ -68,7 +69,11 @@ public class StdTypeErrorsTest extends TinyscriptTranspilerTestBase {
     public void testStdMath() throws IOException {
         assertTypeError("gcd needs two integers, not 1.5 and 2", "gcd(1.5, 2)");
         assertTypeError("gcd needs two integers, not a and 2", "gcd(\"a\", 2)");
-        assertTypeError("lcm needs two integers, not 4 and undefined", "lcm(4)");
+        assertTypeError("lcm needs two integers, not 4 and undefined", "lcm(4, undefined)");
+        // A missing argument is found when the module is loaded, as for a function of the script
+        Path main = Files.writeString(dir.resolve("main.tys"), IMPORTS + "print(lcm(4));\n");
+        assertEquals("lcm needs 2 arguments, not 1 in " + main + ":4:7",
+                assertThrows(TinyscriptSyntaxError.class, () -> runModule(main)).getMessage());
     }
 
     @Test

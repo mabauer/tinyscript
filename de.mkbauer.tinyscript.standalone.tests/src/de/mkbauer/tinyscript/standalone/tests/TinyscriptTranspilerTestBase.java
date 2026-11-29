@@ -34,7 +34,6 @@ import de.mkbauer.tinyscript.TinyscriptSyntaxError;
 import de.mkbauer.tinyscript.generator.TinyscriptGenerator;
 import de.mkbauer.tinyscript.TinyscriptRuntimeException;
 import de.mkbauer.tinyscript.interpreter.FileSystemModuleLoader;
-import de.mkbauer.tinyscript.interpreter.TinyscriptArgumentError;
 import de.mkbauer.tinyscript.TinyscriptAssertationError;
 import de.mkbauer.tinyscript.interpreter.TinyscriptError;
 import de.mkbauer.tinyscript.interpreter.TinyscriptIOError;
@@ -660,7 +659,6 @@ public abstract class TinyscriptTranspilerTestBase {
         return switch (e) {
             case TinyscriptJsonError json -> "SyntaxError";
             case TinyscriptStackOverflowError overflow -> "RangeError";
-            case TinyscriptArgumentError argument -> "TypeError";
             case TinyscriptAssertationError assertion -> "AssertionError";
             default -> e.getClass().getSimpleName().replaceFirst("^Tinyscript", "");
         };

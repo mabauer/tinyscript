@@ -25,6 +25,7 @@ import de.mkbauer.tinyscript.TSStacktraceElement;
 import de.mkbauer.tinyscript.TinyscriptAssertationError;
 import de.mkbauer.tinyscript.Operators;
 import de.mkbauer.tinyscript.TinyscriptModelUtil;
+import de.mkbauer.tinyscript.ArgumentCounts;
 import de.mkbauer.tinyscript.TinyscriptRuntimeException;
 import de.mkbauer.tinyscript.ts.ArrayInitializer;
 import de.mkbauer.tinyscript.ts.ArrayPattern;
@@ -139,6 +140,8 @@ public class TinyscriptEngine {
 	private ModuleLoader moduleLoader;
 	private final Map<URI, ModuleExports> loadedModules = new HashMap<>();
 	private final Deque<URI> modulesBeingLoaded = new ArrayDeque<>();
+
+	private final Map<URI, Tinyscript> moduleScripts = new HashMap<>();
 	
 	protected int callDepth;
 	private ResourceMonitor resourceMonitor;
@@ -514,6 +517,19 @@ public class TinyscriptEngine {
 	 * exports, or the whole exports object for {@code import * as m}.
 	 */
 	private void bindImports(Tinyscript script) {
+		// Before any module runs, as in the generated code: the calls of imported functions and
+		// classes fit their parameters
+		for (ImportStatement importStatement : script.getImports()) {
+			try {
+				URI module = Modules.resolve(moduleLoader, importStatement);
+				if (!Modules.isNative(module))
+					ArgumentCounts.checkImportedCalls(importStatement, moduleScript(module));
+			}
+			catch (TinyscriptRuntimeException e) {
+				e.attachNodeIfAbsent(importStatement);
+				throw e;
+			}
+		}
 		for (ImportStatement importStatement : script.getImports()) {
 			try {
 				ModuleExports exports = importModule(importStatement);
@@ -555,8 +571,18 @@ public class TinyscriptEngine {
 	 * Loads, validates and runs a module in its own context (which only sees the builtins),
 	 * and returns its exports.
 	 */
+	// The script of a module, loaded and validated once
+	private Tinyscript moduleScript(URI module) {
+		Tinyscript script = moduleScripts.get(module);
+		if (script == null) {
+			script = Modules.load(resourceSet, module);
+			moduleScripts.put(module, script);
+		}
+		return script;
+	}
+
 	private ModuleExports executeModule(URI module) {
-		Tinyscript script = Modules.load(resourceSet, module);
+		Tinyscript script = moduleScript(module);
 		modulesBeingLoaded.push(module);
 		enterNewExecutionContext("module " + module.lastSegment(), globalContext);
 		// A frame of its own in stack traces, like a function
@@ -1595,6 +1621,8 @@ public class TinyscriptEngine {
     public TSValue processFunctionCall(CallOrPropertyAccess expr, Function functionObject, TSObject self, List<Expression> argExprs) {
     	currentContext.currentExpression = expr;
 		TSValue[] args = evaluateArguments(argExprs);
+		// The arguments may hold calls of their own: errors of the number of arguments point here
+		currentContext.currentExpression = expr;
 		if (functionObject instanceof BuiltinFunction builtin)
 			builtin.checkMaxArgs(args.length, expr);
 		if (isConstructorCall(expr))
