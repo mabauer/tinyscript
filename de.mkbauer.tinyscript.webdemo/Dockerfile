@@ -6,10 +6,10 @@
 FROM eclipse-temurin:25-jre-noble
 
 # Run as an unprivileged user. The container can also run with a read-only
-# root filesystem (docker run --read-only); Tomcat only needs a writable /tmp.
+# root filesystem; Tomcat only needs a writable /tmp, which the deployment
+# provides (docker run --read-only --tmpfs /tmp). No VOLUME /tmp: it would add
+# an anonymous volume under that tmpfs on every start.
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin tinyscript
-
-VOLUME /tmp
 
 # Add fat jar
 COPY target/tinyscript-webdemo.jar /app.jar
