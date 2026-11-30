@@ -18,9 +18,10 @@ builds.
 
 Always build with the Maven wrapper (`./mvnw`), which pins Maven 3.9.16. Maven
 3.10+ fails on the core module with `Invalid Collect Request: null` because its
-resolver rejects the `system`-scoped p2 dependencies that Tycho 5.0.x injects
-(verified with Tycho 5.0.2; not re-tested with 5.0.4). `JAVA_HOME` must point to
-a JDK 25.
+resolver rejects the classifiers of the `system`-scoped p2 dependencies that
+Tycho injects for nested jars (`lib/ant-antlr.jar`; tycho#6399, verified with
+Tycho 5.0.4 and Maven 3.10.2; the fix comes with Tycho 5.0.5). `JAVA_HOME` must
+point to a JDK 25.
 
 ```bash
 # Build everything but the web demo (runs from repo root; includes the REPL)
