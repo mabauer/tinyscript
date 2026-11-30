@@ -228,9 +228,15 @@ functions about 0.35 µs.
   test that validates a file with an error.
 - **VS Code:** `package.json` overrides `minimatch` for `@vscode/vsce` with
   `^11.0.1` (Dependabot alert #57); remove it once a vsce release depends on
-  minimatch 11.
-- **Re-test Maven 3.10+ with Tycho 5.0.4.** The wrapper pins Maven 3.9.16
-  because 3.10 failed with Tycho 5.0.2.
+  minimatch 11 (checked 2026-11-30: vsce 4.1.1 still needs `^10.2.6`).
+- **Maven 3.10 once Tycho 5.0.5 is out.** The wrapper pins Maven 3.9.16: Maven
+  3.10.2 with Tycho 5.0.4 still fails (2026-11-30), since Tycho uses the
+  `Bundle-ClassPath` entry of a nested jar (`lib/ant-antlr.jar`) as classifier
+  and Maven's resolver 2 rejects the `/`
+  ([tycho#6399](https://github.com/eclipse-tycho/tycho/issues/6399), fixed for
+  5.0.x in #6442, not yet released). With `-Dmaven.resolver.validation=MILD` the
+  full build and all tests pass on 3.10.2; then update Tycho and the wrapper,
+  without the workaround.
 
 ## Decided against
 
