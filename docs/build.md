@@ -254,8 +254,9 @@ docker build -t tinyscript-webdemo .
 docker run -p 8080:8080 tinyscript-webdemo
 ```
 
-The Dockerfile uses `eclipse-temurin:25-jre-noble` (Ubuntu 24.04). The fat JAR
-must be built first (`./mvnw package`).
+The Dockerfile uses `eclipse-temurin:25-jre-noble` (Ubuntu 24.04) and installs
+its pending Ubuntu security updates (`apt-get upgrade`). The fat JAR must be
+built first (`./mvnw package`).
 
 ---
 
