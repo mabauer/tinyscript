@@ -5,6 +5,14 @@
 # (CVE-2026-97054); the noble image has no pebble.
 FROM eclipse-temurin:25-jre-noble
 
+# Install the Ubuntu security updates that the base image does not have yet:
+# Temurin rebuilds it only every few days, and in between the Trivy scans of
+# CI and of the release fail on fixed HIGH vulnerabilities (e.g. glibc
+# CVE-2026-136270, shadow-utils CVE-2026-150246).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 # Run as an unprivileged user. The container can also run with a read-only
 # root filesystem; Tomcat only needs a writable /tmp, which the deployment
 # provides (docker run --read-only --tmpfs /tmp). No VOLUME /tmp: it would add

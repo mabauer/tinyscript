@@ -89,5 +89,7 @@ Monitor progress at: https://github.com/mabauer/tinyscript/actions
   push to master and on pull requests — no action needed.
 - **Docker base image:** `eclipse-temurin:25-jre-noble` (Ubuntu 24.04; `openjdk`
   images are deprecated). The plain `25-jre` tag is Ubuntu 26.04, whose image
-  ships `pebble` with a vulnerable Go runtime (CVE-2026-97054).
+  ships `pebble` with a vulnerable Go runtime (CVE-2026-97054). The Dockerfile
+  runs `apt-get upgrade`, so Ubuntu's security fixes are in the image even
+  before Temurin rebuilds the base image.
 - See `docs/build.md` for a full description of the build system.
